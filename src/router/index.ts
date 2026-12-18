@@ -10,6 +10,7 @@ import CollectionsView from '@/pages/dashboard/CollectionsView.vue'
 import ConnectionsView from '@/pages/dashboard/ConnectionsView.vue'
 import ResurfacingView from '@/pages/dashboard/ResurfacingView.vue'
 import SettingsView from '@/pages/dashboard/SettingsView.vue'
+import VaultBookView from '@/pages/dashboard/VaultBookView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.VITE_BASE_URL),
@@ -72,6 +73,16 @@ const router = createRouter({
           path: 'settings',
           name: 'dashboard-settings',
           component: SettingsView,
+        },
+        {
+          path: 'book',
+          name: 'dashboard-book',
+          component: VaultBookView,
+        },
+        {
+          path: 'book/:space',
+          name: 'dashboard-book-space',
+          component: VaultBookView,
         },
       ],
     },
