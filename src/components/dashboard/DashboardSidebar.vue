@@ -85,16 +85,17 @@ interface SidebarNavItem {
   to: string
   label: string
   icon: Component
+  tourId: string
   badge?: number
 }
 
 const navItems = computed<SidebarNavItem[]>(() => [
-  { to: '/dashboard', label: 'Memory Library', icon: LayoutGrid, badge: props.totalMemories },
-  { to: '/dashboard/vault-board', label: 'Vault Board', icon: Vault },
-  { to: '/dashboard/recall', label: 'Recall Search', icon: Search },
-  { to: '/dashboard/collections', label: 'Collections', icon: FolderKanban },
-  { to: '/dashboard/connections', label: 'Connections', icon: Network },
-  { to: '/dashboard/resurfacing', label: 'Resurfacing', icon: BellRing, badge: props.resurfacingCount },
+  { to: '/dashboard', label: 'Memory Library', icon: LayoutGrid, tourId: 'nav-library', badge: props.totalMemories },
+  { to: '/dashboard/vault-board', label: 'Vault Board', icon: Vault, tourId: 'nav-board' },
+  { to: '/dashboard/recall', label: 'Recall Search', icon: Search, tourId: 'nav-recall' },
+  { to: '/dashboard/collections', label: 'Collections', icon: FolderKanban, tourId: 'nav-collections' },
+  { to: '/dashboard/connections', label: 'Connections', icon: Network, tourId: 'nav-connections' },
+  { to: '/dashboard/resurfacing', label: 'Resurfacing', icon: BellRing, tourId: 'nav-resurfacing', badge: props.resurfacingCount },
 ])
 
 const visibleSpaces = computed(() =>
@@ -208,6 +209,7 @@ function go(path: string) {
     <div class="pt-4 pb-2" :class="isCompact ? 'flex justify-center px-2' : 'px-3'">
       <div class="group relative" :class="isCompact ? '' : 'w-full'">
         <BaseButton
+          data-tour="quick-capture"
           variant="primary"
           size="md"
           :full-width="!isCompact"
@@ -248,6 +250,7 @@ function go(path: string) {
         <button
           v-for="item in navItems"
           :key="item.to"
+          :data-tour="item.tourId"
           type="button"
           class="group relative flex cursor-pointer items-center rounded-xl text-[13px] font-semibold transition-all duration-150"
           :class="[
@@ -306,7 +309,7 @@ function go(path: string) {
       </nav>
 
       <!-- Rebranded Compact Vault Spaces (expanded & mobile only) -->
-      <div v-if="!isCompact" class="mt-7">
+      <div v-if="!isCompact" data-tour="vault-spaces" class="mt-7">
         <div class="mb-2.5 flex items-center justify-between px-2.5">
           <p class="text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">
             Vault Spaces
@@ -393,6 +396,7 @@ function go(path: string) {
       >
         <!-- Sync Status Bar (above user profile) -->
         <div
+          data-tour="sync-status"
           class="flex items-center border-b border-slate-200/70"
           :class="isCompact ? 'w-full justify-center pb-2' : 'mb-2 justify-between pb-2'"
         >
