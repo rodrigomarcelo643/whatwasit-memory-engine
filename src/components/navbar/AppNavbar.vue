@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { animate, stagger } from 'framer-motion/dom'
-import { FolderKanban, Layers, Menu, Scan, Search, X } from 'lucide-vue-next'
+import { Banknote, FolderKanban, Layers, Menu, Scan, Search, X } from 'lucide-vue-next'
 import BrandLogo from './BrandLogo.vue'
 import NavbarAuthActions from './NavbarAuthActions.vue'
 import NavbarLinks, { type NavLinkItem } from './NavbarLinks.vue'
@@ -10,6 +10,7 @@ const defaultLinks: NavLinkItem[] = [
   { label: 'Capture', href: '#capture', icon: Scan },
   { label: 'Recall', href: '#recall', icon: Search },
   { label: 'Collections', href: '#collections', icon: FolderKanban },
+  { label: 'Pricing', href: '#pricing', icon: Banknote },
   { label: 'Offline Sync', href: '#offline', icon: Layers },
 ]
 
