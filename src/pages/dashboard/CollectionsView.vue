@@ -114,7 +114,7 @@ function handleDeleteCollection(id: string) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl">
+  <div class="mx-auto w-full max-w-[1480px]">
     <!-- ==================== COLLECTION DETAIL VIEW ==================== -->
     <template v-if="openedCollection">
       <div>
