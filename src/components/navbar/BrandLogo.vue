@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { animate } from 'framer-motion/dom'
 import mainLogo from '@/assets/logo/main_logo.png'
 
 const router = useRouter()
@@ -14,6 +16,54 @@ const props = withDefaults(
     showTagline: true,
   },
 )
+
+const wordmarkVariants = [
+  { prefix: 'WhatWas', accent: 'IT', suffix: '?', spacer: false },
+  { prefix: 'Unsa Gani', accent: 'To', suffix: '?', spacer: true },
+]
+const variantIndex = ref(0)
+const wordmarkRef = ref<HTMLElement | null>(null)
+let wordmarkAnim: { stop?: () => void } | null = null
+let rotateTimer: ReturnType<typeof setInterval> | null = null
+
+function handleVisibilityChange() {
+  if (!document.hidden && wordmarkRef.value) {
+    wordmarkAnim?.stop?.()
+    wordmarkRef.value.style.opacity = '1'
+    wordmarkRef.value.style.transform = 'none'
+  }
+}
+
+watch(variantIndex, async () => {
+  await nextTick()
+  if (!wordmarkRef.value) return
+  if (typeof document !== 'undefined' && document.hidden) {
+    wordmarkRef.value.style.opacity = '1'
+    wordmarkRef.value.style.transform = 'none'
+    return
+  }
+  wordmarkAnim?.stop?.()
+  wordmarkAnim = animate(
+    wordmarkRef.value,
+    { opacity: [0, 1], y: [8, 0] },
+    { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+  )
+})
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  rotateTimer = setInterval(() => {
+    if (!document.hidden) {
+      variantIndex.value = (variantIndex.value + 1) % wordmarkVariants.length
+    }
+  }, 3800)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (rotateTimer) clearInterval(rotateTimer)
+  wordmarkAnim?.stop?.()
+})
 
 function handleClick(event: MouseEvent) {
   if (props.href === '/') {
@@ -51,16 +101,21 @@ function handleClick(event: MouseEvent) {
       />
     </div>
 
-    <!-- Stylish logo-matched wordmark -->
-    <div class="flex flex-col leading-none">
+    <!-- Stylish logo-matched wordmark (alternates English & Bisaya smoothly without shifting nav) -->
+    <div class="flex min-w-[144px] flex-col leading-none sm:min-w-[162px]">
       <span
-        class="font-display inline-flex items-baseline text-[1.35rem] font-extrabold tracking-[-0.03em] sm:text-[1.5rem]"
+        ref="wordmarkRef"
+        :key="variantIndex"
+        class="font-display inline-flex items-baseline whitespace-nowrap text-[1.3rem] font-extrabold tracking-[-0.03em] sm:text-[1.45rem]"
       >
-        <span class="text-slate-900">WhatWas</span>
-        <span class="brand-gradient-text relative ml-[1px] inline-flex items-baseline">
-          IT<span
+        <span class="text-slate-900">{{ wordmarkVariants[variantIndex]?.prefix }}</span>
+        <span
+          class="brand-gradient-text relative inline-flex items-baseline"
+          :class="wordmarkVariants[variantIndex]?.spacer ? 'ml-1.5' : 'ml-[1px]'"
+        >
+          {{ wordmarkVariants[variantIndex]?.accent }}<span
             class="inline-block origin-bottom-left transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110"
-            >?</span
+            >{{ wordmarkVariants[variantIndex]?.suffix }}</span
           >
         </span>
       </span>
