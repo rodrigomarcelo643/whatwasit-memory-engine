@@ -85,7 +85,7 @@ function getKindLabel(kind: DemoReminder['kind']) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl">
+  <div class="mx-auto w-full max-w-[1480px]">
     <!-- Header, Tabs & Schedule Cadence -->
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
