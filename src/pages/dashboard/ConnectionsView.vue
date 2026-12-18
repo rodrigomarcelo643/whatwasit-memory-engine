@@ -205,12 +205,12 @@ function submitManualLink() {
             Memory Connections
           </h1>
         </div>
-        <div class="mt-4">
+        <div data-tour="connections-tabs" class="mt-4">
           <BaseTabs v-model="activeTab" :tabs="filterTabs" />
         </div>
       </div>
 
-      <BaseButton variant="primary" size="sm" sheen @click="isLinkModalOpen = true">
+      <BaseButton data-tour="connections-create" variant="primary" size="sm" sheen @click="isLinkModalOpen = true">
         <Link2 class="relative h-3.5 w-3.5" />
         <span class="relative">Link Memories</span>
       </BaseButton>
@@ -219,8 +219,9 @@ function submitManualLink() {
     <!-- Connected Research Threads -->
     <div v-if="visibleThreads.length > 0" class="mt-7 space-y-5">
       <section
-        v-for="thread in visibleThreads"
+        v-for="(thread, idx) in visibleThreads"
         :key="thread.id"
+        :data-tour="idx === 0 ? 'connection-thread' : undefined"
         class="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-all hover:border-brand-indigo/30 sm:p-6"
       >
         <!-- Thread Header -->
