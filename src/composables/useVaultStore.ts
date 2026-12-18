@@ -60,6 +60,8 @@ const now = Date.now()
 const initialized = ref(false)
 const userName = ref('Demo User')
 const userEmail = ref('demo@whatwasit.app')
+const userBio = ref('Capturing everyday finds, OJT logs, and ideas offline.')
+const userAvatar = ref<string | null>(null)
 const primaryDevice = ref('Android')
 const resurfacingFrequency = ref('Weekly')
 const isOfflineMode = ref(false)
@@ -315,7 +317,9 @@ function hydrateFromOnboarding() {
     const parsed = JSON.parse(raw)
     if (parsed.displayName) userName.value = parsed.displayName
     if (parsed.email) userEmail.value = parsed.email
-    if (parsed.primaryDevice) primaryDevice.value = String(parsed.primaryDevice).toUpperCase()
+    if (parsed.bio) userBio.value = parsed.bio
+    if (parsed.avatar) userAvatar.value = parsed.avatar
+    if (parsed.primaryDevice) primaryDevice.value = String(parsed.primaryDevice)
     if (parsed.resurfacingFrequency) resurfacingFrequency.value = parsed.resurfacingFrequency
     if (Array.isArray(parsed.bestPicks) && parsed.bestPicks.length > 0) {
       spaces.value = parsed.bestPicks
@@ -513,6 +517,62 @@ export function useVaultStore() {
     }
   }
 
+  function renameSpace(oldName: string, newName: string) {
+    const trimmed = newName.trim()
+    if (!trimmed || oldName.toLowerCase() === trimmed.toLowerCase()) return
+    if (spaces.value.some((s) => s.toLowerCase() === trimmed.toLowerCase())) return
+    spaces.value = spaces.value.map((s) => (s === oldName ? trimmed : s))
+    memories.value = memories.value.map((m) =>
+      m.category.toLowerCase() === oldName.toLowerCase() ? { ...m, category: trimmed } : m,
+    )
+  }
+
+  function deleteSpace(name: string) {
+    if (spaces.value.length <= 1) return
+    spaces.value = spaces.value.filter((s) => s !== name)
+    const fallback = spaces.value[0] || 'Personal'
+    memories.value = memories.value.map((m) =>
+      m.category.toLowerCase() === name.toLowerCase() ? { ...m, category: fallback } : m,
+    )
+  }
+
+  function updateProfile(patch: {
+    displayName?: string
+    email?: string
+    bio?: string
+    avatar?: string | null
+  }) {
+    if (patch.displayName !== undefined && patch.displayName.trim()) {
+      userName.value = patch.displayName.trim()
+    }
+    if (patch.email !== undefined && patch.email.trim()) {
+      userEmail.value = patch.email.trim()
+    }
+    if (patch.bio !== undefined) {
+      userBio.value = patch.bio.trim()
+    }
+    if (patch.avatar !== undefined) {
+      userAvatar.value = patch.avatar
+    }
+    try {
+      const existing = JSON.parse(localStorage.getItem('whatwasit_onboarding_demo') || '{}')
+      localStorage.setItem(
+        'whatwasit_onboarding_demo',
+        JSON.stringify({
+          ...existing,
+          displayName: userName.value,
+          email: userEmail.value,
+          bio: userBio.value,
+          avatar: userAvatar.value,
+          primaryDevice: primaryDevice.value,
+          resurfacingFrequency: resurfacingFrequency.value,
+        }),
+      )
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   function dismissReminder(id: string) {
     const target = reminders.value.find((r) => r.id === id)
     if (target) {
@@ -561,6 +621,8 @@ export function useVaultStore() {
   return {
     userName,
     userEmail,
+    userBio,
+    userAvatar,
     primaryDevice,
     resurfacingFrequency,
     isOfflineMode,
@@ -585,6 +647,9 @@ export function useVaultStore() {
     toggleMemoryInCollection,
     acceptSuggestedCollection,
     addSpace,
+    renameSpace,
+    deleteSpace,
+    updateProfile,
     dismissReminder,
     snoozeReminder,
     restoreReminder,
