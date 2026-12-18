@@ -9,6 +9,7 @@ import HeroSection from '@/components/sections/HeroSection.vue'
 import CaptureSection from '@/components/sections/CaptureSection.vue'
 import RecallSection from '@/components/sections/RecallSection.vue'
 import CollectionsSection from '@/components/sections/CollectionsSection.vue'
+import PricingSection from '@/components/sections/PricingSection.vue'
 import OfflineSyncSection from '@/components/sections/OfflineSyncSection.vue'
 import LandingSkeleton from '@/components/ui/LandingSkeleton.vue'
 import SectionSkeletonGate from '@/components/ui/SectionSkeletonGate.vue'
@@ -33,7 +34,7 @@ const landingMainRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 let skeletonTimer: ReturnType<typeof setTimeout> | null = null
 
-const sectionIds = ['capture', 'recall', 'collections', 'offline']
+const sectionIds = ['capture', 'recall', 'collections', 'pricing', 'offline']
 
 function bindSectionObserver() {
   observer?.disconnect()
@@ -176,6 +177,10 @@ function showAuthNotice(message: string) {
 
         <SectionSkeletonGate section-id="collections" variant="collections">
           <CollectionsSection />
+        </SectionSkeletonGate>
+
+        <SectionSkeletonGate section-id="pricing" variant="pricing">
+          <PricingSection @sign-up="goToSignUp" />
         </SectionSkeletonGate>
 
         <SectionSkeletonGate section-id="offline" variant="offline">
