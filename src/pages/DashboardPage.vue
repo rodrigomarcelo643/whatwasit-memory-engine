@@ -47,6 +47,7 @@ const {
   isOfflineMode,
   searchQuery,
   isCaptureModalOpen,
+  isAddSpaceModalOpen,
   isVaultOpening,
   spaces,
   memories,
@@ -56,6 +57,8 @@ const {
   toggleOfflineMode,
   openCaptureModal,
   closeCaptureModal,
+  openAddSpaceModal,
+  closeAddSpaceModal,
 } = useVaultStore()
 
 const sidebarCollapsed = ref(false)
@@ -76,8 +79,7 @@ const pageContentRef = ref<HTMLElement | null>(null)
 let bootTimer: ReturnType<typeof setTimeout> | null = null
 let routeTimer: ReturnType<typeof setTimeout> | null = null
 
-// Add Space Modal
-const isAddSpaceOpen = ref(false)
+// Add Space Modal (shared via useVaultStore so Sidebar, Library & Vault Board can all open it)
 const newSpaceName = ref('')
 
 // Logout Confirmation Modal
@@ -89,6 +91,11 @@ function confirmLogout() {
 }
 
 const currentSectionLabel = computed(() => {
+  if (route.path.startsWith('/dashboard/book')) {
+    return typeof route.params.space === 'string'
+      ? `${decodeURIComponent(route.params.space)} Book`
+      : 'Memory Book'
+  }
   if (typeof route.params.space === 'string') {
     return decodeURIComponent(route.params.space)
   }
@@ -154,11 +161,13 @@ const SIDEBAR_TOUR_TARGETS = new Set([
   '[data-tour="quick-capture"]',
   '[data-tour="nav-library"]',
   '[data-tour="nav-board"]',
+  '[data-tour="nav-book"]',
   '[data-tour="nav-recall"]',
   '[data-tour="nav-collections"]',
   '[data-tour="nav-connections"]',
   '[data-tour="nav-resurfacing"]',
   '[data-tour="vault-spaces"]',
+  '[data-tour="sidebar-plan"]',
   '[data-tour="sync-status"]',
 ])
 
@@ -293,7 +302,7 @@ function submitNewSpace() {
   if (!name) return
   addSpace(name)
   newSpaceName.value = ''
-  isAddSpaceOpen.value = false
+  closeAddSpaceModal()
 }
 </script>
 
@@ -318,7 +327,7 @@ function submitNewSpace() {
         @toggle-collapse="sidebarCollapsed = !sidebarCollapsed"
         @close-mobile="mobileSidebarOpen = false"
         @open-capture="openCaptureModal"
-        @add-space="isAddSpaceOpen = true"
+        @add-space="openAddSpaceModal"
         @toggle-offline="toggleOfflineMode"
         @exit-dashboard="isLogoutModalOpen = true"
       />
@@ -394,7 +403,7 @@ function submitNewSpace() {
           <!-- Subtle Sync Indicator -->
           <button
             type="button"
-            :title="isOfflineMode ? 'Working offline locally' : 'Local + Cloud synced'"
+            :title="isOfflineMode ? 'Not synced yet · Saved locally only' : 'Local + Cloud synced'"
             class="hidden cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors md:inline-flex"
             :class="
               isOfflineMode
@@ -405,7 +414,7 @@ function submitNewSpace() {
           >
             <WifiOff v-if="isOfflineMode" class="h-3.5 w-3.5 text-amber-600" />
             <Cloud v-else class="h-3.5 w-3.5 text-emerald-600" />
-            <span>{{ isOfflineMode ? 'Offline' : 'Synced' }}</span>
+            <span>{{ isOfflineMode ? 'Not Synced' : 'Synced' }}</span>
           </button>
 
           <!-- Interactive Walkthrough Guide Menu -->
@@ -557,28 +566,28 @@ function submitNewSpace() {
     <!-- Add Custom Vault Space Modal -->
     <Teleport to="body">
       <div
-        v-if="isAddSpaceOpen"
+        v-if="isAddSpaceModalOpen"
         class="fixed inset-0 z-[90] flex items-center justify-center p-4"
         role="dialog"
         aria-modal="true"
       >
         <div
           class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-          @click="isAddSpaceOpen = false"
+          @click="closeAddSpaceModal"
         />
         <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
           <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
-          <h2 class="font-display text-lg font-extrabold text-slate-950">Add Vault Space</h2>
+          <h2 class="font-display text-lg font-extrabold text-slate-950">Add New Vault Space</h2>
           <form class="mt-5 space-y-5" @submit.prevent="submitNewSpace">
             <BaseInput
               id="new-space-name"
               v-model="newSpaceName"
-              label="Space Name (e.g. Recipes, Fitness)"
+              label="Space Name (e.g. Recipes, OJT, Fitness)"
               :icon="Plus"
               required
             />
             <div class="flex justify-end gap-2">
-              <BaseButton variant="secondary" size="sm" @click="isAddSpaceOpen = false">
+              <BaseButton variant="secondary" size="sm" @click="closeAddSpaceModal">
                 Cancel
               </BaseButton>
               <BaseButton type="submit" variant="primary" size="sm">
