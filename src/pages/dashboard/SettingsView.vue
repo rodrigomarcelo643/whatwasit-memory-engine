@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   BellRing,
   Camera,
@@ -50,7 +51,23 @@ const {
   deleteSpace,
 } = useVaultStore()
 
-const activeTab = ref<string>('profile')
+const route = useRoute()
+const activeTab = ref<string>(
+  typeof route.query.tab === 'string' &&
+    ['profile', 'security', 'vault', 'data'].includes(route.query.tab)
+    ? route.query.tab
+    : 'profile',
+)
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (typeof tab === 'string' && ['profile', 'security', 'vault', 'data'].includes(tab)) {
+      activeTab.value = tab
+    }
+  },
+)
+
 const toastMessage = ref<string | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -274,15 +291,16 @@ function clearLocalPreferences() {
           Settings
         </h1>
       </div>
-      <div class="mt-4 overflow-x-auto">
-        <BaseTabs v-model="activeTab" :tabs="settingsTabs" />
+      <div data-tour="settings-tabs" class="-mx-1 mt-4 overflow-x-auto px-1 pb-0.5">
+        <BaseTabs v-model="activeTab" :tabs="settingsTabs" class="min-w-max" />
       </div>
     </div>
 
     <!-- ==================== TAB 1: PROFILE CRUD ==================== -->
     <section
       v-if="activeTab === 'profile'"
-      class="mt-7 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-7"
+      data-tour="settings-profile"
+      class="mt-6 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:mt-7 sm:p-7"
     >
       <!-- Avatar Upload / Remove -->
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-6">
@@ -386,8 +404,11 @@ function clearLocalPreferences() {
     </section>
 
     <!-- ==================== TAB 2: SECURITY & PASSWORD ==================== -->
-    <div v-else-if="activeTab === 'security'" class="mt-7 space-y-5">
-      <section class="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-7">
+    <div v-else-if="activeTab === 'security'" class="mt-6 space-y-5 sm:mt-7">
+      <section
+        data-tour="settings-security"
+        class="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-7"
+      >
         <div class="flex items-center gap-2.5">
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-brand-indigo">
             <KeyRound class="h-4.5 w-4.5" />
@@ -546,9 +567,12 @@ function clearLocalPreferences() {
     </div>
 
     <!-- ==================== TAB 3: VAULT & SPACES CRUD ==================== -->
-    <div v-else-if="activeTab === 'vault'" class="mt-7 space-y-5">
+    <div v-else-if="activeTab === 'vault'" class="mt-6 space-y-5 sm:mt-7">
       <!-- Capture & Sync Preferences -->
-      <section class="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-7">
+      <section
+        data-tour="settings-vault"
+        class="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-7"
+      >
         <h2 class="font-display text-base font-extrabold text-slate-950">Vault Preferences</h2>
 
         <div class="mt-5 grid gap-5 sm:grid-cols-2">
@@ -612,7 +636,7 @@ function clearLocalPreferences() {
         </div>
 
         <!-- Add New Space Inline Form -->
-        <form class="mt-5 flex items-end gap-3" @submit.prevent="handleAddSpace">
+        <form class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="handleAddSpace">
           <div class="flex-1">
             <BaseInput
               id="settings-new-space"
@@ -621,7 +645,13 @@ function clearLocalPreferences() {
               :icon="Hash"
             />
           </div>
-          <BaseButton type="submit" variant="primary" size="md" :disabled="!newSpaceInput.trim()">
+          <BaseButton
+            type="submit"
+            variant="primary"
+            size="md"
+            class="w-full sm:w-auto"
+            :disabled="!newSpaceInput.trim()"
+          >
             <Plus class="h-4 w-4" />
             <span>Add</span>
           </BaseButton>
@@ -693,11 +723,14 @@ function clearLocalPreferences() {
     </div>
 
     <!-- ==================== TAB 4: DATA & STORAGE ==================== -->
-    <div v-else class="mt-7 space-y-5">
-      <section class="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-7">
+    <div v-else class="mt-6 space-y-5 sm:mt-7">
+      <section
+        data-tour="settings-data"
+        class="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-7"
+      >
         <h2 class="font-display text-base font-extrabold text-slate-950">Local Vault Summary</h2>
 
-        <div class="mt-4 grid grid-cols-3 gap-3">
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
             <p class="text-[11px] font-semibold text-slate-500">Memories</p>
             <p class="font-display mt-1 text-2xl font-extrabold text-slate-950">{{ memories.length }}</p>
