@@ -254,6 +254,7 @@ onBeforeUnmount(() => {
 
           <!-- Quick Capture button on mobile & md (when sidebar is hidden in drawer) -->
           <BaseButton
+            data-tour="mobile-quick-capture"
             variant="primary"
             size="sm"
             sheen
@@ -265,7 +266,7 @@ onBeforeUnmount(() => {
           </BaseButton>
         </div>
 
-        <div class="mt-4">
+        <div data-tour="library-views" class="mt-4">
           <BaseTabs
             :model-value="viewMode"
             :tabs="viewTabs"
@@ -275,7 +276,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Timeframe (defaults to Any Time) + Vault Space -->
-      <div class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[340px]">
+      <div data-tour="library-filters" class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[340px]">
         <BaseSelect
           id="vault-time-filter"
           :model-value="timeRange"
@@ -318,8 +319,9 @@ onBeforeUnmount(() => {
 
           <div class="relative z-10 grid grid-cols-2 gap-3.5 sm:block sm:h-[430px]">
             <button
-              v-for="item in scatteredItems"
+              v-for="(item, idx) in scatteredItems"
               :key="item.memory.id"
+              :data-tour="idx === 0 ? 'memory-card' : undefined"
               type="button"
               class="group relative w-full cursor-pointer overflow-hidden rounded-2xl border bg-white p-2 text-left transition-all duration-300 sm:absolute sm:w-[198px]"
               :style="{
@@ -453,7 +455,7 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Edit & Delete CRUD Controls -->
-          <div class="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+          <div data-tour="library-crud" class="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
             <span class="truncate text-[11px] font-medium text-slate-400">
               {{ selectedMemory.source }} · {{ selectedMemory.savedAgo }}
             </span>
@@ -496,6 +498,7 @@ onBeforeUnmount(() => {
         <article
           v-for="(mem, index) in visibleMemories"
           :key="mem.id"
+          :data-tour="index === slideIndex ? 'memory-card' : undefined"
           :ref="(el) => (slideCardRefs[index] = el as HTMLElement | null)"
           class="absolute w-full max-w-[330px] cursor-pointer select-none rounded-3xl border bg-white p-4 transition-shadow duration-300 sm:max-w-[420px]"
           :class="
@@ -609,8 +612,9 @@ onBeforeUnmount(() => {
     <template v-else>
       <div class="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <article
-          v-for="mem in paginatedMemories"
+          v-for="(mem, idx) in paginatedMemories"
           :key="mem.id"
+          :data-tour="idx === 0 ? 'memory-card' : undefined"
           class="group overflow-hidden rounded-2xl border bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
           :class="
             mem.id === newestMemoryId
