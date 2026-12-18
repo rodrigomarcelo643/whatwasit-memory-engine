@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
         </p>
       </div>
 
-      <div class="w-full sm:w-44">
+      <div data-tour="recall-filters" class="w-full sm:w-44">
         <BaseSelect
           id="recall-time-filter"
           :model-value="timeFilter"
@@ -355,6 +355,7 @@ onBeforeUnmount(() => {
 
     <!-- Hero Dynamic Recall Search Box with Animated Scan Beam -->
     <div
+      data-tour="recall-search-box"
       class="relative mt-6 overflow-hidden rounded-3xl border border-indigo-200/80 bg-white p-2 shadow-[0_18px_45px_-24px_rgba(79,70,229,0.28)] transition-all focus-within:border-brand-indigo focus-within:ring-4 focus-within:ring-brand-indigo/10"
     >
       <div class="flex items-center gap-3 px-3 py-1.5">
@@ -424,8 +425,9 @@ onBeforeUnmount(() => {
     <!-- Animated Dynamic Results Feed (Lazy-Loaded in Batches) -->
     <div v-if="scoredResults.length > 0" ref="resultsListRef" class="mt-6 space-y-3.5">
       <article
-        v-for="item in displayedResults"
+        v-for="(item, idx) in displayedResults"
         :key="item.memory.id"
+        :data-tour="idx === 0 ? 'recall-result' : undefined"
         data-recall-card
         class="group flex cursor-pointer flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-indigo/40 hover:shadow-md sm:flex-row sm:items-center"
         @click="inspectedMemory = item.memory"
