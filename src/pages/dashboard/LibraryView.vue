@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { animate } from 'framer-motion/dom'
 import {
+  BookOpen,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   LayoutGrid,
   MapPin,
   Pencil,
+  Plus,
   Scan,
   Tag,
   Trash2,
@@ -26,8 +28,16 @@ import { getDetailBadgeIcon, type MemoryDetailKind } from '@/utils/memoryDetails
 
 const route = useRoute()
 const router = useRouter()
-const { userName, memories, spaces, filterMemories, updateMemory, deleteMemory, openCaptureModal } =
-  useVaultStore()
+const {
+  userName,
+  memories,
+  spaces,
+  filterMemories,
+  updateMemory,
+  deleteMemory,
+  openCaptureModal,
+  openAddSpaceModal,
+} = useVaultStore()
 
 const viewMode = ref<string>('grid')
 const timeRange = ref<TimeRangeFilter>('all')
@@ -243,7 +253,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl">
+  <div class="mx-auto w-full max-w-[1480px]">
     <!-- Minimal Header + Global Tabs + Global Selects -->
     <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -275,24 +285,50 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Timeframe (defaults to Any Time) + Vault Space -->
-      <div data-tour="library-filters" class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[340px]">
-        <BaseSelect
-          id="vault-time-filter"
-          :model-value="timeRange"
-          :options="timeOptions"
-          label="Timeframe"
-          :icon="Calendar"
-          @update:model-value="(val) => (timeRange = val as TimeRangeFilter)"
-        />
-        <BaseSelect
-          id="vault-space-filter"
-          :model-value="activeSpace"
-          :options="spaceOptions"
-          label="Vault Space"
-          :icon="Hash"
-          @update:model-value="handleSpaceChange"
-        />
+      <!-- Timeframe (defaults to Any Time) + Vault Space + Compile Book -->
+      <div class="flex flex-wrap items-end gap-3">
+        <div data-tour="library-filters" class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[320px]">
+          <BaseSelect
+            id="vault-time-filter"
+            :model-value="timeRange"
+            :options="timeOptions"
+            label="Timeframe"
+            :icon="Calendar"
+            @update:model-value="(val) => (timeRange = val as TimeRangeFilter)"
+          />
+          <BaseSelect
+            id="vault-space-filter"
+            :model-value="activeSpace"
+            :options="spaceOptions"
+            label="Vault Space"
+            :icon="Hash"
+            @update:model-value="handleSpaceChange"
+          />
+        </div>
+
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          title="Add a new Vault Space"
+          @click="openAddSpaceModal"
+        >
+          <Plus class="h-3.5 w-3.5 text-brand-indigo" />
+          <span>New Vault</span>
+        </BaseButton>
+
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          title="Compile this vault as an editable book"
+          @click="
+            router.push(
+              activeSpace ? `/dashboard/book/${encodeURIComponent(activeSpace)}` : '/dashboard/book',
+            )
+          "
+        >
+          <BookOpen class="h-3.5 w-3.5 text-brand-indigo" />
+          <span>Compile Book</span>
+        </BaseButton>
       </div>
     </div>
 
@@ -610,7 +646,7 @@ onBeforeUnmount(() => {
 
     <!-- ==================== VIEW 3: CLEAN PAGINATED GRID ==================== -->
     <template v-else>
-      <div class="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         <article
           v-for="(mem, idx) in paginatedMemories"
           :key="mem.id"
