@@ -150,6 +150,8 @@ const phraseIndex = ref(0)
 const phraseRef = ref<HTMLElement | null>(null)
 
 const runningAnimations: Array<{ stop?: () => void }> = []
+const cardAnimations = new Map<number, { stop?: () => void }>()
+let phraseAnimation: { stop?: () => void } | null = null
 let autoTimer: ReturnType<typeof setInterval> | null = null
 let phraseTimer: ReturnType<typeof setInterval> | null = null
 
@@ -195,26 +197,55 @@ function animateCarousel(immediate = false) {
     el.style.zIndex = offset === 0 ? '30' : offset === -1 || offset === 1 ? '20' : '10'
     el.style.pointerEvents = offset === 2 ? 'none' : 'auto'
 
-    animate(el, target, {
+    cardAnimations.get(index)?.stop?.()
+    const anim = animate(el, target, {
       duration: immediate ? 0 : 0.55,
       ease: [0.22, 1, 0.36, 1],
     })
+    cardAnimations.set(index, anim)
   })
 }
 
+function restoreHeroVisibility() {
+  // Ensure intro elements, rotating phrase, and carousel cards never stay stuck at opacity: 0 after tab switch
+  if (heroRootRef.value) {
+    heroRootRef.value.querySelectorAll<HTMLElement>('[data-hero-intro]').forEach((el) => {
+      el.style.opacity = '1'
+      el.style.transform = 'none'
+    })
+  }
+  if (phraseRef.value) {
+    phraseAnimation?.stop?.()
+    phraseRef.value.style.opacity = '1'
+    phraseRef.value.style.transform = 'none'
+  }
+  animateCarousel(true)
+}
+
+function handleVisibilityChange() {
+  if (!document.hidden) {
+    restoreHeroVisibility()
+  }
+}
+
 watch(activeIndex, () => {
+  if (typeof document !== 'undefined' && document.hidden) return
   animateCarousel(false)
 })
 
 watch(phraseIndex, async () => {
   await nextTick()
   if (!phraseRef.value) return
-  runningAnimations.push(
-    animate(
-      phraseRef.value,
-      { opacity: [0, 1], y: [14, 0] },
-      { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-    ),
+  if (typeof document !== 'undefined' && document.hidden) {
+    phraseRef.value.style.opacity = '1'
+    phraseRef.value.style.transform = 'none'
+    return
+  }
+  phraseAnimation?.stop?.()
+  phraseAnimation = animate(
+    phraseRef.value,
+    { opacity: [0, 1], y: [14, 0] },
+    { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
   )
 })
 
@@ -226,7 +257,7 @@ onMounted(async () => {
   await nextTick()
   animateCarousel(true)
 
-  if (heroRootRef.value) {
+  if (heroRootRef.value && !document.hidden) {
     const introEls = heroRootRef.value.querySelectorAll('[data-hero-intro]')
     if (introEls.length > 0) {
       runningAnimations.push(
@@ -244,22 +275,31 @@ onMounted(async () => {
   }
 
   window.addEventListener('resize', handleResize)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 
   autoTimer = setInterval(() => {
-    if (!isPaused.value) {
+    if (!isPaused.value && !document.hidden) {
       nextSlide()
     }
   }, 5200)
 
   phraseTimer = setInterval(() => {
-    phraseIndex.value = (phraseIndex.value + 1) % rotatingPhrases.length
+    if (!document.hidden) {
+      phraseIndex.value = (phraseIndex.value + 1) % rotatingPhrases.length
+    }
   }, 2600)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   if (autoTimer) clearInterval(autoTimer)
   if (phraseTimer) clearInterval(phraseTimer)
+  phraseAnimation?.stop?.()
+  for (const anim of cardAnimations.values()) {
+    anim.stop?.()
+  }
+  cardAnimations.clear()
   for (const anim of runningAnimations) {
     anim.stop?.()
   }
