@@ -7,10 +7,13 @@ import {
   Check,
   CheckCircle2,
   Cloud,
+  CreditCard,
+  Crown,
   Download,
   FileText,
   HardDrive,
   Hash,
+  Info,
   KeyRound,
   Lock,
   Mail,
@@ -26,12 +29,13 @@ import {
   UserRound,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect, { type BaseSelectOption } from '@/components/ui/BaseSelect.vue'
 import BaseTabs, { type BaseTabItem } from '@/components/ui/BaseTabs.vue'
-import { useVaultStore } from '@/composables/useVaultStore'
+import { VAULT_PLANS, type VaultPlanId, useVaultStore } from '@/composables/useVaultStore'
 
 const {
   userName,
@@ -40,21 +44,26 @@ const {
   userAvatar,
   primaryDevice,
   resurfacingFrequency,
+  currentPlanId,
+  currentPlan,
+  cloudUsedMb,
+  cloudUsagePercent,
   isOfflineMode,
   spaces,
   memories,
   collections,
   toggleOfflineMode,
   updateProfile,
+  upgradePlan,
   addSpace,
   renameSpace,
   deleteSpace,
 } = useVaultStore()
 
+const VALID_TABS = ['profile', 'security', 'vault', 'billing', 'data']
 const route = useRoute()
 const activeTab = ref<string>(
-  typeof route.query.tab === 'string' &&
-    ['profile', 'security', 'vault', 'data'].includes(route.query.tab)
+  typeof route.query.tab === 'string' && VALID_TABS.includes(route.query.tab)
     ? route.query.tab
     : 'profile',
 )
@@ -62,11 +71,20 @@ const activeTab = ref<string>(
 watch(
   () => route.query.tab,
   (tab) => {
-    if (typeof tab === 'string' && ['profile', 'security', 'vault', 'data'].includes(tab)) {
+    if (typeof tab === 'string' && VALID_TABS.includes(tab)) {
       activeTab.value = tab
     }
   },
 )
+
+const billingCycle = ref<'monthly' | 'yearly'>('monthly')
+const planList = [VAULT_PLANS.free, VAULT_PLANS.plus, VAULT_PLANS.max]
+
+function handleSelectPlan(planId: VaultPlanId) {
+  if (currentPlanId.value === planId) return
+  upgradePlan(planId)
+  showToast(`Switched to ${VAULT_PLANS[planId].name} (${VAULT_PLANS[planId].quotaLabel} Cloud Sync)`)
+}
 
 const toastMessage = ref<string | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
@@ -75,6 +93,7 @@ const settingsTabs: BaseTabItem[] = [
   { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'security', label: 'Security', icon: ShieldCheck },
   { id: 'vault', label: 'Vault & Spaces', icon: SlidersHorizontal },
+  { id: 'billing', label: 'Plan & Cloud', icon: CreditCard },
   { id: 'data', label: 'Data & Storage', icon: HardDrive },
 ]
 
@@ -282,7 +301,7 @@ function clearLocalPreferences() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl">
+  <div class="mx-auto w-full max-w-6xl">
     <!-- Header & Global Tabs -->
     <div>
       <div class="flex items-center gap-2 text-brand-indigo">
@@ -605,12 +624,12 @@ function clearLocalPreferences() {
             </span>
             <div>
               <p class="text-sm font-bold text-slate-900">
-                {{ isOfflineMode ? 'Offline-First Mode' : 'Local + Cloud Synced' }}
+                {{ isOfflineMode ? 'Not Synced · Local Only' : 'Local + Cloud Synced' }}
               </p>
               <p class="text-xs text-slate-500">
                 {{
                   isOfflineMode
-                    ? 'All captures stay strictly on your local device'
+                    ? 'All captures stay strictly on your local device until you enable Cloud Sync'
                     : 'Memories sync automatically when online'
                 }}
               </p>
@@ -618,7 +637,7 @@ function clearLocalPreferences() {
           </div>
 
           <BaseButton variant="secondary" size="sm" @click="toggleOfflineMode">
-            {{ isOfflineMode ? 'Switch to Synced' : 'Switch to Offline' }}
+            {{ isOfflineMode ? 'Enable Cloud Sync' : 'Pause Cloud Sync' }}
           </BaseButton>
         </div>
       </section>
@@ -722,7 +741,154 @@ function clearLocalPreferences() {
       </section>
     </div>
 
-    <!-- ==================== TAB 4: DATA & STORAGE ==================== -->
+    <!-- ==================== TAB 4: PLAN & CLOUD STORAGE UPGRADE ==================== -->
+    <div v-else-if="activeTab === 'billing'" class="mt-6 space-y-5 sm:mt-7">
+      <!-- Current Plan & Cloud Usage Meter -->
+      <section
+        data-tour="settings-billing"
+        class="rounded-3xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/55 via-white to-purple-50/40 p-5 shadow-2xs sm:p-7"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-sm">
+              <Zap v-if="currentPlan.id === 'free'" class="h-5 w-5" />
+              <Crown v-else class="h-5 w-5" />
+            </span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="font-display text-lg font-extrabold text-slate-950">
+                  {{ currentPlan.name }}
+                </h2>
+                <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-deep">
+                  Current Plan
+                </span>
+              </div>
+              <p class="mt-0.5 text-xs text-slate-500">
+                {{ currentPlan.quotaLabel }} Cloud Sync · {{ currentPlan.deviceLimitLabel }} · Unlimited local offline storage
+              </p>
+            </div>
+          </div>
+
+          <!-- Monthly / Yearly Switch -->
+          <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1">
+            <button
+              type="button"
+              class="cursor-pointer rounded-lg px-3 py-1 text-xs font-bold transition-all"
+              :class="
+                billingCycle === 'monthly'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-500 hover:text-slate-800'
+              "
+              @click="billingCycle = 'monthly'"
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              class="cursor-pointer rounded-lg px-3 py-1 text-xs font-bold transition-all"
+              :class="
+                billingCycle === 'yearly'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-500 hover:text-slate-800'
+              "
+              @click="billingCycle = 'yearly'"
+            >
+              Yearly (-17%)
+            </button>
+          </div>
+        </div>
+
+        <!-- Cloud Usage Progress Bar -->
+        <div class="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-800">Cloud Sync Storage Used</span>
+            <span class="font-bold text-brand-deep">
+              {{ cloudUsedMb }} MB of {{ currentPlan.quotaLabel }} ({{ cloudUsagePercent }}%)
+            </span>
+          </div>
+          <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              class="h-full rounded-full bg-gradient-to-r from-brand-deep via-brand-azure to-brand-purple transition-all duration-300"
+              :style="{ width: `${cloudUsagePercent}%` }"
+            />
+          </div>
+          <p class="mt-2 flex items-start gap-1.5 text-[11px] text-slate-500">
+            <Info class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-indigo" />
+            <span>
+              Exceeding your cloud limit never locks your local captures — offline storage stays unlimited, while cloud sync pauses until you free space or upgrade.
+            </span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Upgrade / Switch Plan Cards -->
+      <div class="grid gap-4 sm:grid-cols-3">
+        <article
+          v-for="plan in planList"
+          :key="plan.id"
+          class="flex flex-col justify-between rounded-3xl border bg-white p-5 transition-all"
+          :class="
+            currentPlanId === plan.id
+              ? 'border-brand-indigo ring-2 ring-brand-indigo/15 shadow-sm'
+              : 'border-slate-200/90 hover:border-slate-300'
+          "
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display text-base font-extrabold text-slate-950">{{ plan.name }}</h3>
+              <span
+                v-if="plan.id === 'plus'"
+                class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-brand-deep"
+              >
+                Best Value
+              </span>
+            </div>
+
+            <div class="mt-3 flex items-baseline gap-1">
+              <span class="font-display text-2xl font-extrabold text-slate-950">
+                {{ billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice }}
+              </span>
+              <span class="text-[11px] font-semibold text-slate-400">/ month</span>
+            </div>
+            <p class="mt-0.5 min-h-[14px] text-[10px] font-semibold text-emerald-600">
+              {{ billingCycle === 'yearly' && plan.yearlyNote ? plan.yearlyNote : '' }}
+            </p>
+
+            <div class="mt-3.5 space-y-1.5 border-t border-slate-100 pt-3.5 text-xs text-slate-600">
+              <p class="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                <HardDrive class="h-3.5 w-3.5 text-brand-indigo" />
+                <span>{{ plan.quotaLabel }} Cloud Sync</span>
+              </p>
+              <p class="text-[11px] text-slate-500">{{ plan.deviceLimitLabel }}</p>
+            </div>
+          </div>
+
+          <div class="mt-5">
+            <BaseButton
+              :variant="currentPlanId === plan.id ? 'secondary' : plan.id === 'plus' ? 'primary' : 'secondary'"
+              size="sm"
+              full-width
+              :sheen="plan.id === 'plus' && currentPlanId !== plan.id"
+              :disabled="currentPlanId === plan.id"
+              @click="handleSelectPlan(plan.id)"
+            >
+              <Check v-if="currentPlanId === plan.id" class="h-3.5 w-3.5 text-emerald-600" />
+              <span class="relative">
+                {{
+                  currentPlanId === plan.id
+                    ? 'Current Plan'
+                    : plan.id === 'free'
+                      ? 'Switch to Free'
+                      : `Upgrade to ${plan.shortLabel}`
+                }}
+              </span>
+            </BaseButton>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 5: DATA & STORAGE ==================== -->
     <div v-else class="mt-6 space-y-5 sm:mt-7">
       <section
         data-tour="settings-data"
