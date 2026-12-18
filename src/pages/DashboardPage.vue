@@ -6,8 +6,11 @@ import {
   BellRing,
   ChevronDown,
   ChevronRight,
+  CircleHelp,
   Cloud,
+  Compass,
   DoorOpen,
+  Map,
   Menu,
   Plus,
   Search,
@@ -18,11 +21,22 @@ import {
 import DashboardSidebar from '@/components/dashboard/DashboardSidebar.vue'
 import LogoutConfirmModal from '@/components/dashboard/LogoutConfirmModal.vue'
 import QuickCaptureModal from '@/components/dashboard/QuickCaptureModal.vue'
+import VaultTourOverlay from '@/components/dashboard/VaultTourOverlay.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import PageSkeleton, { type SkeletonVariant } from '@/components/ui/PageSkeleton.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
+import { useVaultTour } from '@/composables/useVaultTour'
 import type { MemoryDetailKind } from '@/utils/memoryDetails'
+
+const props = withDefaults(
+  defineProps<{
+    ready?: boolean
+  }>(),
+  {
+    ready: true,
+  },
+)
 
 const route = useRoute()
 const router = useRouter()
@@ -49,6 +63,9 @@ const mobileSidebarOpen = ref(false)
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const profileMenuRef = ref<HTMLElement | null>(null)
 const isProfileMenuOpen = ref(false)
+const tourMenuRef = ref<HTMLElement | null>(null)
+const isTourMenuOpen = ref(false)
+const { isTourActive, currentStep, startFullTour, startPageTour, hasSeenTour } = useVaultTour()
 
 // Global Dashboard & Page Skeleton States
 const isDashboardBooting = ref(true)
@@ -133,26 +150,58 @@ async function animatePageReveal() {
   }
 }
 
+const SIDEBAR_TOUR_TARGETS = new Set([
+  '[data-tour="quick-capture"]',
+  '[data-tour="nav-library"]',
+  '[data-tour="nav-board"]',
+  '[data-tour="nav-recall"]',
+  '[data-tour="nav-collections"]',
+  '[data-tour="nav-connections"]',
+  '[data-tour="nav-resurfacing"]',
+  '[data-tour="vault-spaces"]',
+  '[data-tour="sync-status"]',
+])
+
 function startBootSequence() {
   if (bootTimer) clearTimeout(bootTimer)
   isDashboardBooting.value = true
   bootTimer = setTimeout(() => {
     isDashboardBooting.value = false
     animateShellReveal()
+    if (!hasSeenTour()) {
+      setTimeout(() => {
+        if (props.ready && !isVaultOpening.value) {
+          startFullTour(router)
+        }
+      }, 480)
+    }
   }, 520)
 }
 
 watch(
-  isVaultOpening,
-  (opening) => {
-    if (!opening && isDashboardBooting.value) {
+  [() => props.ready, isVaultOpening],
+  ([isReady, opening]) => {
+    if (isReady && !opening && isDashboardBooting.value) {
       startBootSequence()
     }
   },
 )
 
+// On mobile/tablet (< lg), automatically open/close the sidebar drawer when the tour targets sidebar items
 watch(
-  () => route.fullPath,
+  [isTourActive, currentStep],
+  ([active, step]) => {
+    if (typeof window === 'undefined' || window.innerWidth >= 1024) return
+    if (!active || !step) {
+      mobileSidebarOpen.value = false
+      return
+    }
+    mobileSidebarOpen.value = SIDEBAR_TOUR_TARGETS.has(step.target)
+  },
+)
+
+watch(
+  () => route.path,
   () => {
     if (isDashboardBooting.value) return
     if (routeTimer) clearTimeout(routeTimer)
@@ -182,12 +231,25 @@ function handleOutsideClick(e: MouseEvent) {
   if (profileMenuRef.value && !profileMenuRef.value.contains(e.target as Node)) {
     isProfileMenuOpen.value = false
   }
+  if (tourMenuRef.value && !tourMenuRef.value.contains(e.target as Node)) {
+    isTourMenuOpen.value = false
+  }
+}
+
+function launchFullTour() {
+  isTourMenuOpen.value = false
+  startFullTour(router)
+}
+
+function launchPageTour() {
+  isTourMenuOpen.value = false
+  startPageTour(router)
 }
 
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown)
   document.addEventListener('mousedown', handleOutsideClick)
-  if (!isVaultOpening.value) {
+  if (props.ready && !isVaultOpening.value) {
     startBootSequence()
   }
 })
@@ -274,6 +336,7 @@ function submitNewSpace() {
         <!-- Left: Mobile Menu + Current Breadcrumb -->
         <div class="flex min-w-0 items-center gap-3">
           <button
+            data-tour="mobile-menu-btn"
             type="button"
             aria-label="Open sidebar"
             class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 lg:hidden"
@@ -298,7 +361,7 @@ function submitNewSpace() {
         </div>
 
         <!-- Center: Command-Style Recall Search -->
-        <div class="relative w-full max-w-md flex-1">
+        <div data-tour="global-search" class="relative w-full max-w-md flex-1">
           <Search
             class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
           />
@@ -344,6 +407,54 @@ function submitNewSpace() {
             <Cloud v-else class="h-3.5 w-3.5 text-emerald-600" />
             <span>{{ isOfflineMode ? 'Offline' : 'Synced' }}</span>
           </button>
+
+          <!-- Interactive Walkthrough Guide Menu -->
+          <div ref="tourMenuRef" class="relative">
+            <button
+              type="button"
+              title="Interactive Vault Guide"
+              aria-label="Interactive Vault Guide"
+              aria-haspopup="menu"
+              :aria-expanded="isTourMenuOpen"
+              class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:border-brand-indigo/35 hover:bg-indigo-50/40 hover:text-brand-deep"
+              @click="isTourMenuOpen = !isTourMenuOpen"
+            >
+              <CircleHelp class="h-4 w-4 text-brand-indigo" />
+              <span class="hidden sm:inline">Guide</span>
+            </button>
+
+            <div
+              v-if="isTourMenuOpen"
+              role="menu"
+              class="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_18px_42px_-12px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-indigo-50/70 hover:text-brand-deep"
+                @click="launchFullTour"
+              >
+                <Map class="h-3.5 w-3.5 text-brand-indigo" />
+                <div>
+                  <p class="font-bold">Full Vault Tour</p>
+                  <p class="text-[10px] font-medium text-slate-400">Walk through every page</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                class="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-indigo-50/70 hover:text-brand-deep"
+                @click="launchPageTour"
+              >
+                <Compass class="h-3.5 w-3.5 text-brand-indigo" />
+                <div>
+                  <p class="font-bold">Tour This Page</p>
+                  <p class="text-[10px] font-medium text-slate-400">Highlight {{ currentSectionLabel }}</p>
+                </div>
+              </button>
+            </div>
+          </div>
 
           <!-- Resurfacing Reminders Bell -->
           <button
@@ -485,5 +596,8 @@ function submitNewSpace() {
       @close="isLogoutModalOpen = false"
       @confirm="confirmLogout"
     />
+
+    <!-- Game-Style Interactive Spotlight Walkthrough Overlay -->
+    <VaultTourOverlay />
   </div>
 </template>
