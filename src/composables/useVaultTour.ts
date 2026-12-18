@@ -3,10 +3,14 @@ import type { Component } from 'vue'
 import type { Router } from 'vue-router'
 import {
   BellRing,
+  BookOpen,
   Calendar,
   Compass,
+  CreditCard,
+  Download,
   FolderKanban,
   FolderPlus,
+  GripVertical,
   HardDrive,
   Hash,
   LayoutGrid,
@@ -196,6 +200,53 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     icon: Vault,
   },
 
+  // ==================== 3B. MEMORY BOOK (CATEGORY PORTFOLIO COMPILATION) ====================
+  {
+    id: 'nav-book',
+    route: '/dashboard/book',
+    target: '[data-tour="nav-book"]',
+    badge: 'Section 3 · Memory Book',
+    title: 'Compile Any Space into a Book',
+    description:
+      'Turn any Vault Space (like OJT Tracker, Food, or Shopping) into its own personal photo portfolio & event compilation book.',
+    tip: 'You can also click "Compile Book" directly from Memory Library or any Vault Board lane.',
+    icon: BookOpen,
+  },
+  {
+    id: 'book-controls',
+    route: '/dashboard/book',
+    target: '[data-tour="book-controls"]',
+    badge: 'Memory Book · Space & Order',
+    title: 'Switch Category Books & Timeline',
+    description:
+      'Pick which Vault Space book to view and organize pages Chronologically (Oldest → Newest), Newest First, or in your own Custom Drag Order.',
+    tip: 'Use "Download Book" on the top right to save as PDF, offline HTML book, or JSON.',
+    icon: Download,
+  },
+  {
+    id: 'book-cover',
+    route: '/dashboard/book',
+    target: '[data-tour="book-cover"]',
+    badge: 'Memory Book · Interactive 3D Book',
+    title: 'Edit Cover & Flip Real Pages',
+    description:
+      'Customize the cover title and caption right on the cover, click "Open Book" below to swing it open in 3D, and flip or swipe spreads just like a real album.',
+    tip: 'Click any page text inside the open book to quick-edit, or use the Pencil icon for full edit.',
+    mobileTip: 'Swipe left or right directly on the book to open the cover and flip pages.',
+    icon: BookOpen,
+  },
+  {
+    id: 'book-organizer',
+    route: '/dashboard/book',
+    target: '[data-tour="book-organizer"]',
+    badge: 'Memory Book · Drag Sequence',
+    title: 'Reorder Pages Anytime',
+    description:
+      'Drag and drop cards in the sequence strip (or tap the left/right arrows on mobile) to arrange your story in any custom order.',
+    tip: 'Click any card in the strip to flip straight to that page inside the book.',
+    icon: GripVertical,
+  },
+
   // ==================== 4. RECALL SEARCH (DYNAMIC SEARCH & FILTER) ====================
   {
     id: 'nav-recall',
@@ -349,6 +400,17 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     icon: Hash,
   },
   {
+    id: 'sidebar-plan',
+    route: '/dashboard',
+    target: '[data-tour="sidebar-plan"]',
+    badge: 'Sidebar · Cloud Plan',
+    title: 'Track Cloud Storage & Upgrade',
+    description:
+      'See your current plan (Free 250 MB cloud sync, Vault Plus 5 GB, or Vault Max 20 GB) and live cloud usage bar at a glance. Click Upgrade anytime to expand storage.',
+    tip: 'Local offline storage on your own device is always unlimited and free.',
+    icon: CreditCard,
+  },
+  {
     id: 'sync-status',
     route: '/dashboard',
     target: '[data-tour="sync-status"]',
@@ -393,6 +455,17 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Configure your Primary Capture Device, Resurfacing Schedule, and Offline/Synced mode — and scroll down to Add, Rename, or Delete custom Vault Spaces anytime.',
     tip: 'Renaming a Space automatically updates every memory inside it.',
     icon: SlidersHorizontal,
+  },
+  {
+    id: 'settings-billing',
+    route: '/dashboard/settings?tab=billing',
+    target: '[data-tour="settings-billing"]',
+    badge: 'Settings · Plan & Cloud',
+    title: 'Expand Cloud Sync Storage',
+    description:
+      'Monitor your live cloud sync quota (250 MB Free), switch between Monthly and Yearly (-17%) billing, and upgrade to Vault Plus (5 GB · ₱129/mo) or Vault Max (20 GB · ₱299/mo).',
+    tip: 'Exceeding the free cloud limit never locks your local captures — offline stays unlimited.',
+    icon: CreditCard,
   },
   {
     id: 'settings-data',
@@ -457,7 +530,11 @@ export function useVaultTour() {
 
   async function startPageTour(router: Router) {
     const currentPath = router.currentRoute.value.path
-    const normalizedPath = currentPath.startsWith('/dashboard/space/') ? '/dashboard' : currentPath
+    const normalizedPath = currentPath.startsWith('/dashboard/space/')
+      ? '/dashboard'
+      : currentPath.startsWith('/dashboard/book/')
+        ? '/dashboard/book'
+        : currentPath
     const matching = ALL_TOUR_STEPS.filter((s) => s.route.split('?')[0] === normalizedPath)
     activeSteps.value = buildStepsForViewport(matching.length > 0 ? matching : ALL_TOUR_STEPS)
     currentIndex.value = 0
