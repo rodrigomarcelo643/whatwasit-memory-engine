@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./src/assets/logo/no_bg_logo.png" alt="WHATWASIT Logo" width="120" />
+  <img src="./src/assets/logo/main_logo.png" alt="WHATWASIT Logo" width="120" />
   <h1>WHATWASIT?</h1>
   <p><strong>Your personal memory engine. Save now. Find it whenever you need it.</strong></p>
   <p>A mobile-first application that captures everyday discoveries and transforms them into a searchable personal knowledge collection.</p>
