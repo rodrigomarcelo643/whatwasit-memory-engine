@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   ArrowRightLeft,
+  BookOpen,
   Calendar,
   CheckCircle2,
   GripVertical,
@@ -21,12 +23,14 @@ import EditMemoryModal from '@/components/dashboard/EditMemoryModal.vue'
 import { useVaultStore, type DemoMemory, type TimeRangeFilter } from '@/composables/useVaultStore'
 import { getDetailBadgeIcon, type MemoryDetailKind } from '@/utils/memoryDetails'
 
+const router = useRouter()
 const {
   spaces,
   filterMemories,
   updateMemory,
   deleteMemory,
   openCaptureModal,
+  openAddSpaceModal,
 } = useVaultStore()
 
 const timeRange = ref<TimeRangeFilter>('all')
@@ -212,6 +216,30 @@ function confirmDelete() {
           />
         </div>
 
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          title="Add a new Vault Space"
+          @click="openAddSpaceModal"
+        >
+          <Plus class="h-3.5 w-3.5 text-brand-indigo" />
+          <span>New Vault</span>
+        </BaseButton>
+
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          title="Compile board as an editable book"
+          @click="
+            router.push(
+              spaceFilter ? `/dashboard/book/${encodeURIComponent(spaceFilter)}` : '/dashboard/book',
+            )
+          "
+        >
+          <BookOpen class="h-3.5 w-3.5 text-brand-indigo" />
+          <span>Compile Book</span>
+        </BaseButton>
+
         <BaseButton variant="primary" size="sm" sheen class="lg:hidden" @click="openCaptureModal">
           <Plus class="relative h-3.5 w-3.5" />
           <span class="relative">Capture</span>
@@ -270,9 +298,20 @@ function confirmDelete() {
                 <span class="h-2 w-2 rounded-full" :class="lane.accent.dot" />
                 {{ lane.spaceName }}
               </span>
-              <span class="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-2xs">
-                {{ lane.items.length }}
-              </span>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  :title="`Compile #${lane.spaceName} as Book`"
+                  :aria-label="`Compile ${lane.spaceName} as Book`"
+                  class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white/85 text-brand-indigo shadow-2xs transition-colors hover:bg-brand-indigo hover:text-white"
+                  @click="router.push(`/dashboard/book/${encodeURIComponent(lane.spaceName)}`)"
+                >
+                  <BookOpen class="h-3 w-3" />
+                </button>
+                <span class="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-2xs">
+                  {{ lane.items.length }}
+                </span>
+              </div>
             </div>
 
             <!-- Drop Hint Banner when dragging over this Space -->
