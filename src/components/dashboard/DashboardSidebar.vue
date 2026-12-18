@@ -1,0 +1,467 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  BellRing,
+  ChevronDown,
+  ChevronUp,
+  ChevronsLeft,
+  ChevronsRight,
+  Cloud,
+  DoorOpen,
+  EllipsisVertical,
+  FolderKanban,
+  Hash,
+  LayoutGrid,
+  Network,
+  Plus,
+  Scan,
+  Search,
+  SlidersHorizontal,
+  Vault,
+  WifiOff,
+  X,
+} from 'lucide-vue-next'
+import BaseButton from '@/components/ui/BaseButton.vue'
+import mainLogo from '@/assets/logo/main_logo.png'
+
+const props = defineProps<{
+  spaces: string[]
+  collapsed: boolean
+  mobileOpen: boolean
+  isOfflineMode: boolean
+  userName: string
+  userEmail: string
+  totalMemories: number
+  resurfacingCount: number
+}>()
+
+const emit = defineEmits<{
+  (e: 'toggle-collapse'): void
+  (e: 'close-mobile'): void
+  (e: 'open-capture'): void
+  (e: 'add-space'): void
+  (e: 'toggle-offline'): void
+  (e: 'exit-dashboard'): void
+}>()
+
+const route = useRoute()
+const router = useRouter()
+
+const showAllSpaces = ref(false)
+const MAX_VISIBLE_SPACES = 4
+const isAccountMenuOpen = ref(false)
+const accountMenuRef = ref<HTMLElement | null>(null)
+
+function handleOutsideClick(e: MouseEvent) {
+  if (accountMenuRef.value && !accountMenuRef.value.contains(e.target as Node)) {
+    isAccountMenuOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('mousedown', handleOutsideClick)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', handleOutsideClick)
+})
+
+function handleAccountSettings() {
+  isAccountMenuOpen.value = false
+  go('/dashboard/settings')
+}
+
+function handleAccountLogout() {
+  isAccountMenuOpen.value = false
+  emit('close-mobile')
+  emit('exit-dashboard')
+}
+
+// On mobile drawer, ALWAYS show full labels even if desktop rail was collapsed
+const isCompact = computed(() => props.collapsed && !props.mobileOpen)
+
+interface SidebarNavItem {
+  to: string
+  label: string
+  icon: Component
+  badge?: number
+}
+
+const navItems = computed<SidebarNavItem[]>(() => [
+  { to: '/dashboard', label: 'Memory Library', icon: LayoutGrid, badge: props.totalMemories },
+  { to: '/dashboard/vault-board', label: 'Vault Board', icon: Vault },
+  { to: '/dashboard/recall', label: 'Recall Search', icon: Search },
+  { to: '/dashboard/collections', label: 'Collections', icon: FolderKanban },
+  { to: '/dashboard/connections', label: 'Connections', icon: Network },
+  { to: '/dashboard/resurfacing', label: 'Resurfacing', icon: BellRing, badge: props.resurfacingCount },
+])
+
+const visibleSpaces = computed(() =>
+  showAllSpaces.value ? props.spaces : props.spaces.slice(0, MAX_VISIBLE_SPACES),
+)
+
+const hiddenSpacesCount = computed(() =>
+  Math.max(0, props.spaces.length - MAX_VISIBLE_SPACES),
+)
+
+const userInitial = computed(() =>
+  props.userName.trim() ? props.userName.trim().charAt(0).toUpperCase() : 'W',
+)
+
+const activeSpaceParam = computed(() =>
+  typeof route.params.space === 'string' ? decodeURIComponent(route.params.space) : null,
+)
+
+function isNavActive(to: string) {
+  if (to === '/dashboard') {
+    return route.path === '/dashboard' && !activeSpaceParam.value
+  }
+  return route.path === to
+}
+
+function go(path: string) {
+  router.push(path)
+  emit('close-mobile')
+}
+</script>
+
+<template>
+  <!-- Mobile Backdrop -->
+  <div
+    v-if="mobileOpen"
+    class="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-xs lg:hidden"
+    @click="emit('close-mobile')"
+  />
+
+  <!-- Sidebar Drawer / Desktop Rail -->
+  <aside
+    aria-label="Dashboard sidebar"
+    class="fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/85 bg-white transition-all duration-300 lg:sticky lg:top-0 lg:z-30 lg:h-screen"
+    :class="[
+      isCompact ? 'lg:w-[76px]' : 'lg:w-[264px]',
+      mobileOpen ? 'w-[276px] translate-x-0 shadow-2xl' : 'w-[276px] -translate-x-full lg:translate-x-0',
+    ]"
+  >
+    <!-- Single Desktop Expand / Collapse Handle on Sidebar Edge (no duplicate!) -->
+    <button
+      type="button"
+      :aria-label="isCompact ? 'Expand sidebar' : 'Collapse sidebar'"
+      class="group absolute top-5 -right-3 z-40 hidden h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-xs transition-all hover:border-brand-indigo/45 hover:text-brand-deep lg:flex"
+      @click="emit('toggle-collapse')"
+    >
+      <ChevronsRight v-if="isCompact" class="h-3.5 w-3.5" />
+      <ChevronsLeft v-else class="h-3.5 w-3.5" />
+      <span
+        role="tooltip"
+        class="pointer-events-none absolute left-full z-50 ml-2.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+      >
+        {{ isCompact ? 'Expand sidebar' : 'Collapse sidebar' }}
+      </span>
+    </button>
+
+    <!-- Top Brand Header -->
+    <div
+      class="flex h-16 shrink-0 items-center border-b border-slate-100"
+      :class="isCompact ? 'justify-center px-2' : 'justify-between px-4'"
+    >
+      <button
+        type="button"
+        class="group relative flex min-w-0 cursor-pointer items-center gap-2.5 text-left"
+        @click="go('/dashboard')"
+      >
+        <img
+          :src="mainLogo"
+          alt="WhatWasIT?"
+          class="h-9 w-9 shrink-0 rounded-xl object-contain shadow-xs"
+        />
+        <div v-if="!isCompact" class="min-w-0 leading-none">
+          <p class="font-display truncate text-[17px] font-extrabold tracking-[-0.03em]">
+            <span class="text-slate-900">WhatWas</span><span class="brand-gradient-text">IT?</span>
+          </p>
+          <p class="mt-0.5 text-[9px] font-semibold tracking-[0.14em] text-slate-400 uppercase">
+            Memory Vault
+          </p>
+        </div>
+
+        <span
+          v-if="isCompact"
+          role="tooltip"
+          class="pointer-events-none absolute left-full z-50 ml-3.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+        >
+          WhatWasIT? Vault
+        </span>
+      </button>
+
+      <!-- Mobile Close Button -->
+      <button
+        type="button"
+        aria-label="Close sidebar"
+        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 lg:hidden"
+        @click="emit('close-mobile')"
+      >
+        <X class="h-4.5 w-4.5" />
+      </button>
+    </div>
+
+    <!-- Quick Capture CTA -->
+    <div class="pt-4 pb-2" :class="isCompact ? 'flex justify-center px-2' : 'px-3'">
+      <div class="group relative" :class="isCompact ? '' : 'w-full'">
+        <BaseButton
+          variant="primary"
+          size="md"
+          :full-width="!isCompact"
+          sheen
+          :class="isCompact ? 'h-10 w-10 !px-0' : ''"
+          @click="emit('open-capture')"
+        >
+          <Scan class="relative h-4 w-4 shrink-0" />
+          <span v-if="!isCompact" class="relative text-[13px]">Quick Capture</span>
+        </BaseButton>
+
+        <span
+          v-if="isCompact"
+          role="tooltip"
+          class="pointer-events-none absolute top-1/2 left-full z-50 ml-3.5 -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+        >
+          Quick Capture
+        </span>
+      </div>
+    </div>
+
+    <!-- Navigation & Rebranded Vault Spaces -->
+    <div
+      class="flex-1 pt-4 pb-3"
+      :class="isCompact ? 'overflow-visible px-2' : 'overflow-y-auto px-3'"
+    >
+      <p
+        v-if="!isCompact"
+        class="mb-2.5 px-2.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase"
+      >
+        Workspace
+      </p>
+
+      <nav
+        aria-label="Vault features"
+        :class="isCompact ? 'flex flex-col items-center gap-1.5' : 'space-y-1'"
+      >
+        <button
+          v-for="item in navItems"
+          :key="item.to"
+          type="button"
+          class="group relative flex cursor-pointer items-center rounded-xl text-[13px] font-semibold transition-all duration-150"
+          :class="[
+            isNavActive(item.to)
+              ? 'bg-indigo-50/95 text-brand-deep ring-1 ring-indigo-200/80'
+              : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950',
+            isCompact ? 'h-10 w-10 justify-center p-0' : 'w-full gap-2.5 px-2.5 py-2',
+          ]"
+          @click="go(item.to)"
+        >
+          <component
+            :is="item.icon"
+            class="h-4.5 w-4.5 shrink-0 transition-colors"
+            :class="
+              isNavActive(item.to)
+                ? 'text-brand-indigo'
+                : 'text-slate-400 group-hover:text-slate-700'
+            "
+          />
+
+          <span v-if="!isCompact" class="flex-1 truncate text-left">{{ item.label }}</span>
+
+          <span
+            v-if="!isCompact && item.badge !== undefined && item.badge > 0"
+            class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+            :class="
+              isNavActive(item.to)
+                ? 'bg-brand-indigo text-white'
+                : 'bg-slate-100 text-slate-500'
+            "
+          >
+            {{ item.badge }}
+          </span>
+
+          <!-- Small dot badge on collapsed rail if item has count -->
+          <span
+            v-if="isCompact && item.badge && item.badge > 0"
+            class="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-brand-indigo"
+          />
+
+          <!-- Hover Tooltip when collapsed -->
+          <span
+            v-if="isCompact"
+            role="tooltip"
+            class="pointer-events-none absolute left-full z-50 ml-3.5 flex items-center gap-2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+          >
+            <span>{{ item.label }}</span>
+            <span
+              v-if="item.badge !== undefined && item.badge > 0"
+              class="rounded-full bg-white/15 px-1.5 py-0.2 text-[10px] font-bold"
+            >
+              {{ item.badge }}
+            </span>
+          </span>
+        </button>
+      </nav>
+
+      <!-- Rebranded Compact Vault Spaces (expanded & mobile only) -->
+      <div v-if="!isCompact" class="mt-7">
+        <div class="mb-2.5 flex items-center justify-between px-2.5">
+          <p class="text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase">
+            Vault Spaces
+          </p>
+          <button
+            type="button"
+            aria-label="Add custom space"
+            class="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-indigo-50 hover:text-brand-deep"
+            @click="emit('add-space')"
+          >
+            <Plus class="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div class="space-y-0.5">
+          <button
+            v-for="space in visibleSpaces"
+            :key="space"
+            type="button"
+            class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors"
+            :class="
+              activeSpaceParam === space
+                ? 'bg-indigo-50 text-brand-deep'
+                : 'text-slate-600 hover:bg-slate-100/75 hover:text-slate-900'
+            "
+            @click="go(`/dashboard/space/${encodeURIComponent(space)}`)"
+          >
+            <Hash
+              class="h-3.5 w-3.5 shrink-0"
+              :class="activeSpaceParam === space ? 'text-brand-indigo' : 'text-slate-400'"
+            />
+            <span class="truncate">{{ space }}</span>
+          </button>
+
+          <button
+            v-if="hiddenSpacesCount > 0"
+            type="button"
+            class="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 transition-colors hover:bg-slate-100/75 hover:text-slate-700"
+            @click="showAllSpaces = !showAllSpaces"
+          >
+            <ChevronUp v-if="showAllSpaces" class="h-3.5 w-3.5" />
+            <ChevronDown v-else class="h-3.5 w-3.5" />
+            <span>{{ showAllSpaces ? 'Show less' : `More spaces (+${hiddenSpacesCount})` }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Profile & Sync Footer Card (Settings / Log Out via Account Menu) -->
+    <div ref="accountMenuRef" class="relative shrink-0" :class="isCompact ? 'p-2' : 'p-3'">
+      <!-- Account Options Popover (pops upward cleanly in both expanded & collapsed modes) -->
+      <div
+        v-if="isAccountMenuOpen"
+        role="menu"
+        class="absolute z-50 w-52 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_18px_42px_-12px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5"
+        :class="isCompact ? 'bottom-3 left-full ml-2.5' : 'right-3 bottom-full left-3 mb-2 w-auto'"
+      >
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100/80 hover:text-slate-950"
+          @click="handleAccountSettings"
+        >
+          <SlidersHorizontal class="h-3.5 w-3.5 text-slate-400" />
+          <span>Vault Settings</span>
+        </button>
+
+        <div class="my-1 h-px bg-slate-100" />
+
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50"
+          @click="handleAccountLogout"
+        >
+          <DoorOpen class="h-3.5 w-3.5" />
+          <span>Log Out</span>
+        </button>
+      </div>
+
+      <div
+        class="rounded-2xl border border-slate-200/80 bg-slate-50/85"
+        :class="isCompact ? 'flex flex-col items-center gap-2 py-2.5 px-1.5' : 'p-2.5'"
+      >
+        <!-- Sync Status Bar (above user profile) -->
+        <div
+          class="flex items-center border-b border-slate-200/70"
+          :class="isCompact ? 'w-full justify-center pb-2' : 'mb-2 justify-between pb-2'"
+        >
+          <button
+            type="button"
+            class="group relative inline-flex cursor-pointer items-center justify-center rounded-lg text-[11px] font-semibold transition-colors hover:bg-white"
+            :class="[
+              isOfflineMode ? 'text-amber-700' : 'text-slate-600',
+              isCompact ? 'h-8 w-8' : 'gap-1.5 px-1.5 py-1',
+            ]"
+            @click="emit('toggle-offline')"
+          >
+            <span
+              class="h-1.5 w-1.5 rounded-full"
+              :class="[
+                isOfflineMode ? 'bg-amber-500' : 'bg-emerald-500',
+                isCompact ? 'absolute top-1.5 right-1.5' : '',
+              ]"
+            />
+            <WifiOff v-if="isOfflineMode" class="h-3.5 w-3.5" />
+            <Cloud v-else class="h-3.5 w-3.5 text-emerald-600" />
+            <span v-if="!isCompact">{{ isOfflineMode ? 'Offline' : 'Synced' }}</span>
+
+            <span
+              v-if="isCompact"
+              role="tooltip"
+              class="pointer-events-none absolute left-full z-50 ml-3.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+            >
+              {{ isOfflineMode ? 'Offline Mode' : 'Synced · Local + Cloud' }}
+            </span>
+          </button>
+
+          <span v-if="!isCompact" class="text-[10px] font-medium text-slate-400">
+            Local Vault
+          </span>
+        </div>
+
+        <!-- Clickable User Identity Row (opens Settings / Log Out menu) -->
+        <button
+          type="button"
+          aria-haspopup="menu"
+          :aria-expanded="isAccountMenuOpen"
+          class="group relative flex w-full cursor-pointer items-center rounded-xl transition-colors hover:bg-white/80"
+          :class="isCompact ? 'justify-center p-0.5' : 'gap-2.5 p-1'"
+          @click="isAccountMenuOpen = !isAccountMenuOpen"
+        >
+          <span
+            class="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-deep to-brand-purple font-display text-xs font-extrabold text-white shadow-2xs"
+          >
+            {{ userInitial }}
+          </span>
+          <div v-if="!isCompact" class="min-w-0 flex-1 text-left leading-tight">
+            <p class="truncate text-xs font-bold text-slate-900">{{ userName }}</p>
+            <p class="truncate text-[10px] font-medium text-slate-400">{{ userEmail }}</p>
+          </div>
+          <EllipsisVertical
+            v-if="!isCompact"
+            class="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-slate-700"
+          />
+
+          <span
+            v-if="isCompact && !isAccountMenuOpen"
+            role="tooltip"
+            class="pointer-events-none absolute left-full z-50 ml-3.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+          >
+            {{ userName }} · Account
+          </span>
+        </button>
+      </div>
+    </div>
+  </aside>
+</template>
