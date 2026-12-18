@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { animate } from 'framer-motion/dom'
 import BaseSkeleton from '@/components/ui/BaseSkeleton.vue'
 
-export type LandingSectionSkeleton = 'capture' | 'recall' | 'collections' | 'offline'
+export type LandingSectionSkeleton = 'capture' | 'recall' | 'collections' | 'pricing' | 'offline'
 
 const props = withDefaults(
   defineProps<{
@@ -152,6 +152,32 @@ onBeforeUnmount(() => {
               <BaseSkeleton class="mt-3 h-4 w-3/4 rounded-full" />
               <BaseSkeleton class="mt-2 h-3 w-1/2 rounded-full" />
             </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- Pricing Section Skeleton -->
+      <template v-else-if="variant === 'pricing'">
+        <div class="mx-auto flex max-w-2xl flex-col items-center text-center">
+          <BaseSkeleton variant="pill" class="h-6 w-44" />
+          <BaseSkeleton class="mt-4 h-9 w-3/4 rounded-2xl" />
+          <BaseSkeleton class="mt-3 h-4 w-2/3 rounded-full" />
+          <BaseSkeleton variant="pill" class="mt-6 h-9 w-48" />
+        </div>
+        <div class="mt-12 grid gap-6 lg:grid-cols-3">
+          <div
+            v-for="i in 3"
+            :key="`pr-sk-${i}`"
+            class="rounded-3xl border border-slate-200/80 bg-white p-6"
+          >
+            <BaseSkeleton class="h-5 w-28 rounded-full" />
+            <BaseSkeleton class="mt-2 h-3.5 w-3/4 rounded-full" />
+            <BaseSkeleton class="mt-6 h-10 w-24 rounded-xl" />
+            <BaseSkeleton variant="pill" class="mt-4 h-7 w-36" />
+            <div class="mt-6 space-y-2.5 border-t border-slate-100 pt-5">
+              <BaseSkeleton v-for="j in 4" :key="`pf-${i}-${j}`" class="h-3.5 w-full rounded-full" />
+            </div>
+            <BaseSkeleton class="mt-7 h-10 w-full rounded-xl" />
           </div>
         </div>
       </template>
