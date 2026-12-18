@@ -194,7 +194,7 @@ function confirmDelete() {
       </div>
 
       <div class="flex flex-wrap items-end gap-4">
-        <div class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[320px]">
+        <div data-tour="board-filters" class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[320px]">
           <BaseSelect
             id="board-time-filter"
             :model-value="timeRange"
@@ -250,6 +250,7 @@ function confirmDelete() {
         <template v-for="(lane, laneIdx) in spaceLanes" :key="lane.spaceName">
           <!-- Space Drop Lane -->
           <section
+            :data-tour="laneIdx === 0 ? 'vault-board-lane' : undefined"
             class="flex w-full flex-col rounded-2xl border p-3.5 transition-all duration-200 xl:w-[286px] xl:shrink-0"
             :class="
               dragOverSpace === lane.spaceName
