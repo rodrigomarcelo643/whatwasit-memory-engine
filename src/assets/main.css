@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand Palette */
+  --color-brand-deep: #1d4ed8;
+  --color-brand-blue: #2563eb;
+  --color-brand-azure: #3b82f6;
+  --color-brand-indigo: #6366f1;
+  --color-brand-violet: #8b5cf6;
+  --color-brand-purple: #a855f7;
+  --color-brand-ice: #eef2ff;
+
+  /* Global Button Tokens (edit here to update all buttons app-wide) */
+  --radius-btn: 0.75rem;
+  --color-btn-primary-from: #1d4ed8;
+  --color-btn-primary-via: #2563eb;
+  --color-btn-primary-to: #a855f7;
+  --color-btn-secondary-bg: #ffffff;
+  --color-btn-secondary-border: #e2e8f0;
+  --color-btn-secondary-text: #334155;
+  --color-btn-secondary-hover-bg: #eef2ff;
+  --color-btn-secondary-hover-border: rgba(99, 102, 241, 0.35);
+  --color-btn-secondary-hover-text: #1d4ed8;
+
+  /* Global Input Tokens (edit here to update all inputs app-wide) */
+  --color-input-border: #e2e8f0;
+  --color-input-label: #64748b;
+  --color-input-text: #0f172a;
+  --color-input-icon: #94a3b8;
+  --color-input-focus: #2563eb;
+  --color-input-required: #ef4444;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+}
+
+.brand-gradient-text {
+  background-image: linear-gradient(
+    115deg,
+    var(--color-btn-primary-from) 0%,
+    var(--color-brand-azure) 38%,
+    var(--color-brand-violet) 76%,
+    var(--color-btn-primary-to) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    105deg,
+    #eef2f7 25%,
+    #f8fafc 45%,
+    #e2e8f0 55%,
+    #eef2f7 75%
+  );
+  background-size: 240% 100%;
+  animation: skeleton-shimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
