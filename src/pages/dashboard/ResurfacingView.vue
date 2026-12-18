@@ -95,12 +95,12 @@ function getKindLabel(kind: DemoReminder['kind']) {
             Memory Resurfacing
           </h1>
         </div>
-        <div class="mt-4">
+        <div data-tour="resurfacing-tabs" class="mt-4">
           <BaseTabs v-model="activeTab" :tabs="filterTabs" />
         </div>
       </div>
 
-      <div class="w-full sm:w-44">
+      <div data-tour="resurfacing-schedule" class="w-full sm:w-44">
         <BaseSelect
           id="resurfacing-cadence"
           v-model="resurfacingFrequency"
@@ -114,8 +114,9 @@ function getKindLabel(kind: DemoReminder['kind']) {
     <!-- Active / Snoozed / Reviewed Prompt Cards -->
     <div v-if="visibleReminders.length > 0" class="mt-7 space-y-3.5">
       <article
-        v-for="rem in visibleReminders"
+        v-for="(rem, idx) in visibleReminders"
         :key="rem.id"
+        :data-tour="idx === 0 ? 'resurfacing-card' : undefined"
         class="group flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs transition-all hover:border-brand-indigo/35 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between"
       >
         <div class="flex min-w-0 items-center gap-3.5">
