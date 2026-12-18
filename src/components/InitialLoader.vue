@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { animate } from 'framer-motion/dom'
 import { Check, Database, Lock, Scan, Search } from 'lucide-vue-next'
 import mainLogo from '@/assets/logo/main_logo.png'
@@ -26,10 +26,13 @@ const vaultIncomingCardRef = ref<HTMLElement | null>(null)
 const vaultGlowRef = ref<HTMLElement | null>(null)
 
 const wordmarkRef = ref<HTMLElement | null>(null)
+const brandLineRef = ref<HTMLElement | null>(null)
 const progressRef = ref<HTMLElement | null>(null)
+const isBisayaWordmark = ref(false)
 
 const animations: Array<{ stop?: () => void }> = []
 let finishTimer: ReturnType<typeof setTimeout> | null = null
+let wordmarkSwitchTimer: ReturnType<typeof setTimeout> | null = null
 
 onMounted(() => {
   // 1. Phone enters first
@@ -187,6 +190,21 @@ onMounted(() => {
     )
   }
 
+  // 8b. Smoothly transition wordmark from WhatWasIT? -> Unsa Gani To? as the arrow connects
+  wordmarkSwitchTimer = setTimeout(async () => {
+    isBisayaWordmark.value = true
+    await nextTick()
+    if (brandLineRef.value) {
+      animations.push(
+        animate(
+          brandLineRef.value,
+          { opacity: [0, 1], y: [10, 0] },
+          { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+        ),
+      )
+    }
+  }, 1350)
+
   // 9. Smooth fade-out after vault receives the capture (~2.85s total)
   finishTimer = setTimeout(async () => {
     if (overlayRef.value) {
@@ -204,6 +222,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (finishTimer) clearTimeout(finishTimer)
+  if (wordmarkSwitchTimer) clearTimeout(wordmarkSwitchTimer)
   for (const anim of animations) {
     anim.stop?.()
   }
@@ -419,10 +438,19 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Stylish Wordmark -->
+      <!-- Stylish Wordmark (transitions WhatWasIT? -> Unsa Gani To?) -->
       <div ref="wordmarkRef" class="mt-4 text-center sm:mt-7">
-        <p class="whitespace-nowrap font-display text-2xl font-extrabold tracking-[-0.03em] sm:text-3xl">
-          <span class="text-slate-900">WhatWas</span><span class="brand-gradient-text">IT?</span>
+        <p
+          ref="brandLineRef"
+          :key="isBisayaWordmark ? 'bisaya' : 'en'"
+          class="whitespace-nowrap font-display text-2xl font-extrabold tracking-[-0.03em] sm:text-3xl"
+        >
+          <template v-if="isBisayaWordmark">
+            <span class="text-slate-900">Unsa Gani </span><span class="brand-gradient-text">To?</span>
+          </template>
+          <template v-else>
+            <span class="text-slate-900">WhatWas</span><span class="brand-gradient-text">IT?</span>
+          </template>
         </p>
         <p class="mt-1 whitespace-nowrap text-[10px] font-semibold tracking-[0.09em] text-slate-400 uppercase sm:text-xs sm:tracking-[0.14em]">
           Capture · Connect · Store in Your Vault
