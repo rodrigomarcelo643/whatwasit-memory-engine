@@ -149,11 +149,20 @@ const rotatingPhrases = [
 const phraseIndex = ref(0)
 const phraseRef = ref<HTMLElement | null>(null)
 
+const brandTitles = [
+  { text: 'WhatWasIT?', lang: 'EN' },
+  { text: 'Unsa Gani To?', lang: 'Bisaya' },
+]
+const brandTitleIndex = ref(0)
+const brandTitleRef = ref<HTMLElement | null>(null)
+
 const runningAnimations: Array<{ stop?: () => void }> = []
 const cardAnimations = new Map<number, { stop?: () => void }>()
 let phraseAnimation: { stop?: () => void } | null = null
+let brandAnimation: { stop?: () => void } | null = null
 let autoTimer: ReturnType<typeof setInterval> | null = null
 let phraseTimer: ReturnType<typeof setInterval> | null = null
+let brandTimer: ReturnType<typeof setInterval> | null = null
 
 function getOffset(index: number): number {
   const total = slides.length
@@ -219,6 +228,11 @@ function restoreHeroVisibility() {
     phraseRef.value.style.opacity = '1'
     phraseRef.value.style.transform = 'none'
   }
+  if (brandTitleRef.value) {
+    brandAnimation?.stop?.()
+    brandTitleRef.value.style.opacity = '1'
+    brandTitleRef.value.style.transform = 'none'
+  }
   animateCarousel(true)
 }
 
@@ -248,6 +262,26 @@ watch(phraseIndex, async () => {
     { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
   )
 })
+
+watch(brandTitleIndex, async () => {
+  await nextTick()
+  if (!brandTitleRef.value) return
+  if (typeof document !== 'undefined' && document.hidden) {
+    brandTitleRef.value.style.opacity = '1'
+    brandTitleRef.value.style.transform = 'none'
+    return
+  }
+  brandAnimation?.stop?.()
+  brandAnimation = animate(
+    brandTitleRef.value,
+    { opacity: [0, 1], y: [14, 0] },
+    { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
+  )
+})
+
+function toggleBrandTitle() {
+  brandTitleIndex.value = (brandTitleIndex.value + 1) % brandTitles.length
+}
 
 function handleResize() {
   animateCarousel(true)
@@ -288,6 +322,12 @@ onMounted(async () => {
       phraseIndex.value = (phraseIndex.value + 1) % rotatingPhrases.length
     }
   }, 2600)
+
+  brandTimer = setInterval(() => {
+    if (!document.hidden) {
+      brandTitleIndex.value = (brandTitleIndex.value + 1) % brandTitles.length
+    }
+  }, 3800)
 })
 
 onBeforeUnmount(() => {
@@ -295,7 +335,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   if (autoTimer) clearInterval(autoTimer)
   if (phraseTimer) clearInterval(phraseTimer)
+  if (brandTimer) clearInterval(brandTimer)
   phraseAnimation?.stop?.()
+  brandAnimation?.stop?.()
   for (const anim of cardAnimations.values()) {
     anim.stop?.()
   }
@@ -336,7 +378,21 @@ onBeforeUnmount(() => {
             class="absolute right-1 -bottom-0.5 left-1 h-[3px] rounded-full bg-gradient-to-r from-brand-blue/60 via-brand-indigo/60 to-brand-purple/60"
           />
         </span>.
-        Ask <span class="brand-gradient-text">WhatWasIT?</span>
+        Ask
+        <button
+          type="button"
+          title="Switch between English & Bisaya"
+          class="inline-flex cursor-pointer items-baseline gap-1.5 align-baseline focus:outline-none"
+          @click="toggleBrandTitle"
+        >
+          <span
+            ref="brandTitleRef"
+            :key="brandTitleIndex"
+            class="brand-gradient-text inline-block"
+          >
+            {{ brandTitles[brandTitleIndex]?.text }}
+          </span>
+        </button>
       </h1>
       <p
         data-hero-intro
