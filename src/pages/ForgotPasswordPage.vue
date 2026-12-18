@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { animate } from 'framer-motion/dom'
 import {
@@ -17,10 +17,54 @@ import BrandLogo from '@/components/navbar/BrandLogo.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import SignInModal from '@/components/auth/SignInModal.vue'
+import AuthPageSkeleton from '@/components/ui/AuthPageSkeleton.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
+
+const props = withDefaults(
+  defineProps<{
+    ready?: boolean
+  }>(),
+  {
+    ready: true,
+  },
+)
 
 const router = useRouter()
 const { triggerVaultOpening } = useVaultStore()
+
+const isPageSkeleton = ref(true)
+const pageShellRef = ref<HTMLElement | null>(null)
+let skeletonTimer: ReturnType<typeof setTimeout> | null = null
+
+function finishPageSkeleton() {
+  if (skeletonTimer) clearTimeout(skeletonTimer)
+  skeletonTimer = setTimeout(async () => {
+    isPageSkeleton.value = false
+    await nextTick()
+    if (pageShellRef.value) {
+      animate(
+        pageShellRef.value,
+        { opacity: [0, 1], y: [10, 0] },
+        { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+      )
+    }
+  }, 420)
+}
+
+watch(
+  () => props.ready,
+  (isReady) => {
+    if (isReady && isPageSkeleton.value) finishPageSkeleton()
+  },
+)
+
+onMounted(() => {
+  if (props.ready) finishPageSkeleton()
+})
+
+onBeforeUnmount(() => {
+  if (skeletonTimer) clearTimeout(skeletonTimer)
+})
 
 type RecoveryStep = 1 | 2 | 3 | 4
 
@@ -200,7 +244,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900">
+  <AuthPageSkeleton v-if="isPageSkeleton" variant="forgot" />
+
+  <div v-else ref="pageShellRef" class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900">
     <!-- Subtle ambient glow -->
     <div
       aria-hidden="true"
@@ -235,10 +281,16 @@ onBeforeUnmount(() => {
 
     <!-- Main Wide Borderless Recovery Flow -->
     <main class="relative z-10 mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
-      <!-- Stepper (Steps 1-3) -->
+      <!-- Stepper (Steps 1-3 — completed steps are clickable to go back) -->
       <div v-if="currentStep < 4" class="mb-8 flex items-center gap-2 sm:gap-3">
         <template v-for="(step, idx) in stepLabels" :key="step.num">
-          <div class="flex items-center gap-2">
+          <button
+            type="button"
+            :disabled="currentStep <= step.num"
+            class="flex items-center gap-2 text-left transition-opacity"
+            :class="currentStep > step.num ? 'cursor-pointer hover:opacity-80' : 'cursor-default'"
+            @click="currentStep > step.num && (currentStep = step.num as RecoveryStep)"
+          >
             <span
               class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all"
               :class="
@@ -258,7 +310,7 @@ onBeforeUnmount(() => {
             >
               {{ step.label }}
             </span>
-          </div>
+          </button>
 
           <span
             v-if="idx < stepLabels.length - 1"
@@ -332,7 +384,6 @@ onBeforeUnmount(() => {
           <p class="mt-1.5 text-sm text-slate-500">
             We sent a 6-digit verification code to
             <strong class="text-slate-800">{{ email }}</strong>.
-            <span class="block text-xs text-slate-400">(Demo: enter any 6 digits, e.g. 123456)</span>
           </p>
 
           <form class="mt-8 space-y-6" @submit.prevent="submitCodeStep">
@@ -374,22 +425,33 @@ onBeforeUnmount(() => {
               </button>
             </div>
 
-            <BaseButton
-              type="submit"
-              variant="primary"
-              size="lg"
-              full-width
-              sheen
-              :loading="isSubmitting"
-            >
-              <span class="relative">
-                {{ isSubmitting ? 'Verifying...' : 'Verify Code' }}
-              </span>
-              <ArrowRight
-                v-if="!isSubmitting"
-                class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
-              />
-            </BaseButton>
+            <div class="flex items-center gap-3">
+              <BaseButton
+                variant="secondary"
+                size="lg"
+                :disabled="isSubmitting"
+                @click="currentStep = 1"
+              >
+                <ArrowLeft class="h-4 w-4" />
+                <span>Back</span>
+              </BaseButton>
+              <BaseButton
+                type="submit"
+                variant="primary"
+                size="lg"
+                full-width
+                sheen
+                :loading="isSubmitting"
+              >
+                <span class="relative">
+                  {{ isSubmitting ? 'Verifying...' : 'Verify Code' }}
+                </span>
+                <ArrowRight
+                  v-if="!isSubmitting"
+                  class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                />
+              </BaseButton>
+            </div>
           </form>
         </div>
 
@@ -477,22 +539,33 @@ onBeforeUnmount(() => {
               </p>
             </div>
 
-            <BaseButton
-              type="submit"
-              variant="primary"
-              size="lg"
-              full-width
-              sheen
-              :loading="isSubmitting"
-            >
-              <span class="relative">
-                {{ isSubmitting ? 'Updating password...' : 'Reset Password' }}
-              </span>
-              <ArrowRight
-                v-if="!isSubmitting"
-                class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
-              />
-            </BaseButton>
+            <div class="flex items-center gap-3">
+              <BaseButton
+                variant="secondary"
+                size="lg"
+                :disabled="isSubmitting"
+                @click="currentStep = 2"
+              >
+                <ArrowLeft class="h-4 w-4" />
+                <span>Back</span>
+              </BaseButton>
+              <BaseButton
+                type="submit"
+                variant="primary"
+                size="lg"
+                full-width
+                sheen
+                :loading="isSubmitting"
+              >
+                <span class="relative">
+                  {{ isSubmitting ? 'Updating password...' : 'Reset Password' }}
+                </span>
+                <ArrowRight
+                  v-if="!isSubmitting"
+                  class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                />
+              </BaseButton>
+            </div>
           </form>
         </div>
 
