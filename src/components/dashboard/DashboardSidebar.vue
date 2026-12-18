@@ -2,12 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  ArrowUpRight,
   BellRing,
+  BookOpen,
   ChevronDown,
   ChevronUp,
   ChevronsLeft,
   ChevronsRight,
   Cloud,
+  Crown,
   DoorOpen,
   EllipsisVertical,
   FolderKanban,
@@ -21,8 +24,10 @@ import {
   Vault,
   WifiOff,
   X,
+  Zap,
 } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { useVaultStore } from '@/composables/useVaultStore'
 import mainLogo from '@/assets/logo/main_logo.png'
 
 const props = defineProps<{
@@ -47,6 +52,7 @@ const emit = defineEmits<{
 
 const route = useRoute()
 const router = useRouter()
+const { currentPlan, cloudUsedMb, cloudUsagePercent } = useVaultStore()
 
 const showAllSpaces = ref(false)
 const MAX_VISIBLE_SPACES = 4
@@ -92,6 +98,7 @@ interface SidebarNavItem {
 const navItems = computed<SidebarNavItem[]>(() => [
   { to: '/dashboard', label: 'Memory Library', icon: LayoutGrid, tourId: 'nav-library', badge: props.totalMemories },
   { to: '/dashboard/vault-board', label: 'Vault Board', icon: Vault, tourId: 'nav-board' },
+  { to: '/dashboard/book', label: 'Memory Book', icon: BookOpen, tourId: 'nav-book' },
   { to: '/dashboard/recall', label: 'Recall Search', icon: Search, tourId: 'nav-recall' },
   { to: '/dashboard/collections', label: 'Collections', icon: FolderKanban, tourId: 'nav-collections' },
   { to: '/dashboard/connections', label: 'Connections', icon: Network, tourId: 'nav-connections' },
@@ -358,6 +365,68 @@ function go(path: string) {
       </div>
     </div>
 
+    <!-- Compact Plan & Cloud Storage Pill (above Profile Footer) -->
+    <div data-tour="sidebar-plan" class="shrink-0" :class="isCompact ? 'px-2 pb-1' : 'px-3 pb-1'">
+      <!-- Collapsed Rail Plan Icon + Tooltip -->
+      <button
+        v-if="isCompact"
+        type="button"
+        class="group relative mx-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-all"
+        :class="
+          currentPlan.id === 'free'
+            ? 'border-indigo-200/80 bg-indigo-50/80 text-brand-indigo hover:bg-indigo-100/80'
+            : 'border-amber-200/80 bg-amber-50/80 text-amber-700 hover:bg-amber-100/70'
+        "
+        @click="go('/dashboard/settings?tab=billing')"
+      >
+        <Zap v-if="currentPlan.id === 'free'" class="h-4 w-4" />
+        <Crown v-else class="h-4 w-4" />
+
+        <span
+          role="tooltip"
+          class="pointer-events-none absolute left-full z-50 ml-3.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+        >
+          {{ currentPlan.name }} · {{ cloudUsedMb }} MB / {{ currentPlan.quotaLabel }}
+        </span>
+      </button>
+
+      <!-- Expanded Plan + Cloud Quota Bar + Upgrade CTA -->
+      <div
+        v-else
+        class="rounded-2xl border border-indigo-100/90 bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/50 p-3"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-900">
+            <Zap v-if="currentPlan.id === 'free'" class="h-3.5 w-3.5 text-brand-indigo" />
+            <Crown v-else class="h-3.5 w-3.5 text-amber-500" />
+            <span>{{ currentPlan.name }}</span>
+          </span>
+
+          <button
+            type="button"
+            class="inline-flex cursor-pointer items-center gap-0.5 rounded-lg bg-gradient-to-r from-brand-deep to-brand-purple px-2 py-0.5 text-[10px] font-bold text-white shadow-2xs transition-opacity hover:opacity-95"
+            @click="go('/dashboard/settings?tab=billing')"
+          >
+            <span>{{ currentPlan.id === 'max' ? 'Manage' : 'Upgrade' }}</span>
+            <ArrowUpRight class="h-3 w-3" />
+          </button>
+        </div>
+
+        <div class="mt-2.5">
+          <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500">
+            <span>Cloud Sync</span>
+            <span class="text-slate-700">{{ cloudUsedMb }} MB / {{ currentPlan.quotaLabel }}</span>
+          </div>
+          <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+            <div
+              class="h-full rounded-full bg-gradient-to-r from-brand-deep via-brand-azure to-brand-purple transition-all duration-300"
+              :style="{ width: `${cloudUsagePercent}%` }"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Bottom Profile & Sync Footer Card (Settings / Log Out via Account Menu) -->
     <div ref="accountMenuRef" class="relative shrink-0" :class="isCompact ? 'p-2' : 'p-3'">
       <!-- Account Options Popover (pops upward cleanly in both expanded & collapsed modes) -->
@@ -394,7 +463,7 @@ function go(path: string) {
         class="rounded-2xl border border-slate-200/80 bg-slate-50/85"
         :class="isCompact ? 'flex flex-col items-center gap-2 py-2.5 px-1.5' : 'p-2.5'"
       >
-        <!-- Sync Status Bar (above user profile) -->
+        <!-- Sync Status Bar (above user profile)
         <div
           data-tour="sync-status"
           class="flex items-center border-b border-slate-200/70"
@@ -418,14 +487,14 @@ function go(path: string) {
             />
             <WifiOff v-if="isOfflineMode" class="h-3.5 w-3.5" />
             <Cloud v-else class="h-3.5 w-3.5 text-emerald-600" />
-            <span v-if="!isCompact">{{ isOfflineMode ? 'Offline' : 'Synced' }}</span>
+            <span v-if="!isCompact">{{ isOfflineMode ? 'Not Synced' : 'Synced' }}</span>
 
             <span
               v-if="isCompact"
               role="tooltip"
               class="pointer-events-none absolute left-full z-50 ml-3.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
             >
-              {{ isOfflineMode ? 'Offline Mode' : 'Synced · Local + Cloud' }}
+              {{ isOfflineMode ? 'Not Synced · Local Only' : 'Synced · Local + Cloud' }}
             </span>
           </button>
 
@@ -433,6 +502,7 @@ function go(path: string) {
             Local Vault
           </span>
         </div>
+         -->
 
         <!-- Clickable User Identity Row (opens Settings / Log Out menu) -->
         <button
