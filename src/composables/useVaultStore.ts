@@ -46,6 +46,55 @@ export interface DemoCollection {
   createdAt: string
 }
 
+export type VaultPlanId = 'free' | 'plus' | 'max'
+
+export interface VaultPlanInfo {
+  id: VaultPlanId
+  name: string
+  shortLabel: string
+  monthlyPrice: string
+  yearlyPrice: string
+  yearlyNote?: string
+  quotaMb: number
+  quotaLabel: string
+  deviceLimitLabel: string
+}
+
+export const VAULT_PLANS: Record<VaultPlanId, VaultPlanInfo> = {
+  free: {
+    id: 'free',
+    name: 'Free Vault',
+    shortLabel: 'Free',
+    monthlyPrice: '₱0',
+    yearlyPrice: '₱0',
+    quotaMb: 250,
+    quotaLabel: '250 MB',
+    deviceLimitLabel: 'Up to 2 devices',
+  },
+  plus: {
+    id: 'plus',
+    name: 'Vault Plus',
+    shortLabel: 'Plus',
+    monthlyPrice: '₱129',
+    yearlyPrice: '₱107',
+    yearlyNote: 'Billed ₱1,290/year (2 months free)',
+    quotaMb: 5 * 1024,
+    quotaLabel: '5 GB',
+    deviceLimitLabel: 'Unlimited devices',
+  },
+  max: {
+    id: 'max',
+    name: 'Vault Max',
+    shortLabel: 'Max',
+    monthlyPrice: '₱299',
+    yearlyPrice: '₱249',
+    yearlyNote: 'Billed ₱2,990/year (2 months free)',
+    quotaMb: 20 * 1024,
+    quotaLabel: '20 GB',
+    deviceLimitLabel: 'Unlimited devices + 30d history',
+  },
+}
+
 export interface DemoConnection {
   id: string
   title: string
@@ -64,9 +113,11 @@ const userBio = ref('Capturing everyday finds, OJT logs, and ideas offline.')
 const userAvatar = ref<string | null>(null)
 const primaryDevice = ref('Android')
 const resurfacingFrequency = ref('Weekly')
-const isOfflineMode = ref(false)
+const currentPlanId = ref<VaultPlanId>('free')
+const isOfflineMode = ref(true)
 const searchQuery = ref('')
 const isCaptureModalOpen = ref(false)
+const isAddSpaceModalOpen = ref(false)
 const isVaultOpening = ref(false)
 const vaultOpeningGreeting = ref('Welcome back')
 
@@ -321,6 +372,9 @@ function hydrateFromOnboarding() {
     if (parsed.avatar) userAvatar.value = parsed.avatar
     if (parsed.primaryDevice) primaryDevice.value = String(parsed.primaryDevice)
     if (parsed.resurfacingFrequency) resurfacingFrequency.value = parsed.resurfacingFrequency
+    if (parsed.planId && ['free', 'plus', 'max'].includes(parsed.planId)) {
+      currentPlanId.value = parsed.planId as VaultPlanId
+    }
     if (Array.isArray(parsed.bestPicks) && parsed.bestPicks.length > 0) {
       spaces.value = parsed.bestPicks
     }
@@ -331,6 +385,25 @@ function hydrateFromOnboarding() {
 
 export function useVaultStore() {
   hydrateFromOnboarding()
+
+  const currentPlan = computed<VaultPlanInfo>(() => VAULT_PLANS[currentPlanId.value])
+  const cloudUsedMb = computed(() => 64 + memories.value.length * 6)
+  const cloudUsagePercent = computed(() => {
+    return Math.min(100, Math.max(2, Math.round((cloudUsedMb.value / currentPlan.value.quotaMb) * 100)))
+  })
+
+  function upgradePlan(planId: VaultPlanId) {
+    currentPlanId.value = planId
+    try {
+      const existing = JSON.parse(localStorage.getItem('whatwasit_onboarding_demo') || '{}')
+      localStorage.setItem(
+        'whatwasit_onboarding_demo',
+        JSON.stringify({ ...existing, planId }),
+      )
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   const activeReminders = computed(() =>
     reminders.value.filter((r) => !r.dismissed && !r.snoozed),
@@ -609,6 +682,14 @@ export function useVaultStore() {
     isCaptureModalOpen.value = false
   }
 
+  function openAddSpaceModal() {
+    isAddSpaceModalOpen.value = true
+  }
+
+  function closeAddSpaceModal() {
+    isAddSpaceModalOpen.value = false
+  }
+
   function triggerVaultOpening(greeting?: string) {
     vaultOpeningGreeting.value = greeting || `Welcome, ${userName.value}`
     isVaultOpening.value = true
@@ -625,9 +706,14 @@ export function useVaultStore() {
     userAvatar,
     primaryDevice,
     resurfacingFrequency,
+    currentPlanId,
+    currentPlan,
+    cloudUsedMb,
+    cloudUsagePercent,
     isOfflineMode,
     searchQuery,
     isCaptureModalOpen,
+    isAddSpaceModalOpen,
     isVaultOpening,
     vaultOpeningGreeting,
     spaces,
@@ -650,12 +736,15 @@ export function useVaultStore() {
     renameSpace,
     deleteSpace,
     updateProfile,
+    upgradePlan,
     dismissReminder,
     snoozeReminder,
     restoreReminder,
     toggleOfflineMode,
     openCaptureModal,
     closeCaptureModal,
+    openAddSpaceModal,
+    closeAddSpaceModal,
     triggerVaultOpening,
     finishVaultOpening,
   }
