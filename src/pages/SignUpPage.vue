@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, type Component } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { animate } from 'framer-motion/dom'
 import {
@@ -32,10 +32,54 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import SignInModal from '@/components/auth/SignInModal.vue'
 import LegalModal from '@/components/auth/LegalModal.vue'
+import AuthPageSkeleton from '@/components/ui/AuthPageSkeleton.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
+
+const props = withDefaults(
+  defineProps<{
+    ready?: boolean
+  }>(),
+  {
+    ready: true,
+  },
+)
 
 const router = useRouter()
 const { triggerVaultOpening } = useVaultStore()
+
+const isPageSkeleton = ref(true)
+const pageShellRef = ref<HTMLElement | null>(null)
+let skeletonTimer: ReturnType<typeof setTimeout> | null = null
+
+function finishPageSkeleton() {
+  if (skeletonTimer) clearTimeout(skeletonTimer)
+  skeletonTimer = setTimeout(async () => {
+    isPageSkeleton.value = false
+    await nextTick()
+    if (pageShellRef.value) {
+      animate(
+        pageShellRef.value,
+        { opacity: [0, 1], y: [10, 0] },
+        { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+      )
+    }
+  }, 420)
+}
+
+watch(
+  () => props.ready,
+  (isReady) => {
+    if (isReady && isPageSkeleton.value) finishPageSkeleton()
+  },
+)
+
+onMounted(() => {
+  if (props.ready) finishPageSkeleton()
+})
+
+onBeforeUnmount(() => {
+  if (skeletonTimer) clearTimeout(skeletonTimer)
+})
 
 type OnboardingStep = 1 | 2 | 3 | 4
 
@@ -259,7 +303,9 @@ function handleModalSignIn(account: string) {
 </script>
 
 <template>
-  <div class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900">
+  <AuthPageSkeleton v-if="isPageSkeleton" variant="signup" />
+
+  <div v-else ref="pageShellRef" class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900">
     <!-- Ambient background glow -->
     <div
       aria-hidden="true"
