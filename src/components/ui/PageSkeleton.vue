@@ -106,7 +106,7 @@ defineProps<{
   </header>
 
   <!-- ==================== LIBRARY / SPACE VIEW SKELETON ==================== -->
-  <div v-else-if="variant === 'library'" class="mx-auto max-w-6xl" role="status" aria-label="Loading vault">
+  <div v-else-if="variant === 'library'" class="mx-auto w-full max-w-[1480px]" role="status" aria-label="Loading vault">
     <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div class="space-y-4">
         <BaseSkeleton class="h-7 w-48 rounded-lg" />
@@ -172,7 +172,7 @@ defineProps<{
   </div>
 
   <!-- ==================== RECALL SEARCH SKELETON ==================== -->
-  <div v-else-if="variant === 'recall'" class="mx-auto max-w-5xl" role="status" aria-label="Loading recall search">
+  <div v-else-if="variant === 'recall'" class="mx-auto w-full max-w-[1480px]" role="status" aria-label="Loading recall search">
     <BaseSkeleton class="h-7 w-44 rounded-lg" />
     <BaseSkeleton class="mt-5 h-14 w-full rounded-2xl" />
     <div class="mt-6 space-y-3.5">
@@ -195,7 +195,7 @@ defineProps<{
   </div>
 
   <!-- ==================== COLLECTIONS SKELETON ==================== -->
-  <div v-else-if="variant === 'collections'" class="mx-auto max-w-6xl" role="status" aria-label="Loading collections">
+  <div v-else-if="variant === 'collections'" class="mx-auto w-full max-w-[1480px]" role="status" aria-label="Loading collections">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="space-y-4">
         <BaseSkeleton class="h-7 w-36 rounded-lg" />
@@ -232,7 +232,7 @@ defineProps<{
   </div>
 
   <!-- ==================== CONNECTIONS SKELETON ==================== -->
-  <div v-else-if="variant === 'connections'" class="mx-auto max-w-6xl" role="status" aria-label="Loading connections">
+  <div v-else-if="variant === 'connections'" class="mx-auto w-full max-w-[1480px]" role="status" aria-label="Loading connections">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="space-y-4">
         <BaseSkeleton class="h-7 w-52 rounded-lg" />
@@ -277,7 +277,7 @@ defineProps<{
   </div>
 
   <!-- ==================== RESURFACING SKELETON ==================== -->
-  <div v-else-if="variant === 'resurfacing'" class="mx-auto max-w-6xl" role="status" aria-label="Loading resurfacing">
+  <div v-else-if="variant === 'resurfacing'" class="mx-auto w-full max-w-[1480px]" role="status" aria-label="Loading resurfacing">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="space-y-4">
         <BaseSkeleton class="h-7 w-52 rounded-lg" />
@@ -312,7 +312,7 @@ defineProps<{
   </div>
 
   <!-- ==================== SETTINGS SKELETON ==================== -->
-  <div v-else class="mx-auto max-w-3xl space-y-5" role="status" aria-label="Loading settings">
+  <div v-else class="mx-auto w-full max-w-6xl space-y-5" role="status" aria-label="Loading settings">
     <BaseSkeleton class="h-7 w-44 rounded-lg" />
     <div
       v-for="i in 3"
