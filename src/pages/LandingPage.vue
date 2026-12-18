@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { animate } from 'framer-motion/dom'
 import ErrorBoundary from '@/components/ErrorBoundary.vue'
 import SignInModal from '@/components/auth/SignInModal.vue'
 import AppNavbar from '@/components/navbar/AppNavbar.vue'
@@ -9,9 +10,11 @@ import CaptureSection from '@/components/sections/CaptureSection.vue'
 import RecallSection from '@/components/sections/RecallSection.vue'
 import CollectionsSection from '@/components/sections/CollectionsSection.vue'
 import OfflineSyncSection from '@/components/sections/OfflineSyncSection.vue'
+import LandingSkeleton from '@/components/ui/LandingSkeleton.vue'
+import SectionSkeletonGate from '@/components/ui/SectionSkeletonGate.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     ready?: boolean
   }>(),
@@ -25,11 +28,15 @@ const { triggerVaultOpening } = useVaultStore()
 const isSignInOpen = ref(false)
 const activeSection = ref('#capture')
 const authNotice = ref<string | null>(null)
+const isLandingSkeleton = ref(true)
+const landingMainRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
+let skeletonTimer: ReturnType<typeof setTimeout> | null = null
 
 const sectionIds = ['capture', 'recall', 'collections', 'offline']
 
-onMounted(() => {
+function bindSectionObserver() {
+  observer?.disconnect()
   observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -45,10 +52,42 @@ onMounted(() => {
     const el = document.getElementById(id)
     if (el) observer.observe(el)
   }
+}
+
+function finishLandingSkeleton() {
+  if (skeletonTimer) clearTimeout(skeletonTimer)
+  skeletonTimer = setTimeout(async () => {
+    isLandingSkeleton.value = false
+    await nextTick()
+    bindSectionObserver()
+    if (landingMainRef.value) {
+      animate(
+        landingMainRef.value,
+        { opacity: [0, 1], y: [12, 0] },
+        { duration: 0.44, ease: [0.22, 1, 0.36, 1] },
+      )
+    }
+  }, 520)
+}
+
+watch(
+  () => props.ready,
+  (isReady) => {
+    if (isReady && isLandingSkeleton.value) {
+      finishLandingSkeleton()
+    }
+  },
+)
+
+onMounted(() => {
+  if (props.ready) {
+    finishLandingSkeleton()
+  }
 })
 
 onBeforeUnmount(() => {
   observer?.disconnect()
+  if (skeletonTimer) clearTimeout(skeletonTimer)
 })
 
 function handleNavigate(href: string) {
@@ -86,11 +125,13 @@ function showAuthNotice(message: string) {
 </script>
 
 <template>
-  <div id="top" class="min-h-screen bg-slate-50 text-slate-900">
+  <LandingSkeleton v-if="isLandingSkeleton" />
+
+  <div v-else id="top" class="min-h-screen bg-slate-50 text-slate-900">
     <ErrorBoundary title="Navigation failed to load">
       <AppNavbar
         :active-href="activeSection"
-        :ready="ready"
+        :ready="ready && !isLandingSkeleton"
         @navigate="handleNavigate"
         @sign-in="isSignInOpen = true"
         @sign-up="goToSignUp"
@@ -113,12 +154,24 @@ function showAuthNotice(message: string) {
     </div>
 
     <ErrorBoundary>
-      <main>
+      <main ref="landingMainRef">
         <HeroSection @sign-up="goToSignUp" />
-        <CaptureSection />
-        <RecallSection />
-        <CollectionsSection />
-        <OfflineSyncSection @sign-up="goToSignUp" />
+
+        <SectionSkeletonGate section-id="capture" variant="capture">
+          <CaptureSection />
+        </SectionSkeletonGate>
+
+        <SectionSkeletonGate section-id="recall" variant="recall">
+          <RecallSection />
+        </SectionSkeletonGate>
+
+        <SectionSkeletonGate section-id="collections" variant="collections">
+          <CollectionsSection />
+        </SectionSkeletonGate>
+
+        <SectionSkeletonGate section-id="offline" variant="offline">
+          <OfflineSyncSection @sign-up="goToSignUp" />
+        </SectionSkeletonGate>
       </main>
     </ErrorBoundary>
   </div>
