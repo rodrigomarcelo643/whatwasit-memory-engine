@@ -54,13 +54,20 @@ function bindSectionObserver() {
   }
 }
 
+function handleVisibilityChange() {
+  if (!document.hidden && landingMainRef.value) {
+    landingMainRef.value.style.opacity = '1'
+    landingMainRef.value.style.transform = 'none'
+  }
+}
+
 function finishLandingSkeleton() {
   if (skeletonTimer) clearTimeout(skeletonTimer)
   skeletonTimer = setTimeout(async () => {
     isLandingSkeleton.value = false
     await nextTick()
     bindSectionObserver()
-    if (landingMainRef.value) {
+    if (landingMainRef.value && !document.hidden) {
       animate(
         landingMainRef.value,
         { opacity: [0, 1], y: [12, 0] },
@@ -80,12 +87,14 @@ watch(
 )
 
 onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   if (props.ready) {
     finishLandingSkeleton()
   }
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   observer?.disconnect()
   if (skeletonTimer) clearTimeout(skeletonTimer)
 })
