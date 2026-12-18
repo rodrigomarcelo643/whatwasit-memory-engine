@@ -297,12 +297,12 @@ function handleDeleteCollection(id: string) {
               Collections
             </h1>
           </div>
-          <div class="mt-4">
+          <div data-tour="collections-tabs" class="mt-4">
             <BaseTabs v-model="activeTab" :tabs="filterTabs" />
           </div>
         </div>
 
-        <BaseButton variant="primary" size="sm" sheen @click="isCreateOpen = true">
+        <BaseButton data-tour="collections-create" variant="primary" size="sm" sheen @click="isCreateOpen = true">
           <FolderPlus class="relative h-3.5 w-3.5" />
           <span class="relative">New Collection</span>
         </BaseButton>
@@ -311,8 +311,9 @@ function handleDeleteCollection(id: string) {
       <!-- Dynamic Connected Collections Grid -->
       <div v-if="visibleCollections.length > 0" class="mt-7 grid gap-5 sm:grid-cols-2">
         <article
-          v-for="col in visibleCollections"
+          v-for="(col, idx) in visibleCollections"
           :key="col.id"
+          :data-tour="idx === 0 ? 'collection-card' : undefined"
           class="group cursor-pointer overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-4 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-indigo/40 hover:shadow-md"
           @click="openedCollectionId = col.id"
         >
