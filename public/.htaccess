@@ -1,0 +1,25 @@
+# ============================================================================
+# WHATWASIT? — Root .htaccess for Hostinger / Apache (copied into dist/)
+# ============================================================================
+RewriteEngine On
+
+# 1. Block direct web access to all .env files and hidden dotfiles
+<FilesMatch "^\.env">
+  Require all denied
+</FilesMatch>
+
+# 1b. Allow Google OAuth Sign-In popup to communicate cleanly with opener window
+<IfModule mod_headers.c>
+  Header set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+</IfModule>
+
+# 2. Do not rewrite requests meant for the Pure PHP backend
+RewriteRule ^backend(/|$) - [L]
+
+# 3. Serve existing static assets directly
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# 4. Route all Vue Router SPA paths (/dashboard, /signup, etc.) to index.html
+RewriteRule ^ index.html [L]
