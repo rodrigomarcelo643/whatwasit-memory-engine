@@ -1,0 +1,12 @@
+RewriteEngine On
+
+# Pass Authorization header through to PHP under Apache/XAMPP
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
+
+# Serve existing uploaded images or files directly
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Route all API endpoints through index.php
+RewriteRule ^ index.php [QSA,L]
