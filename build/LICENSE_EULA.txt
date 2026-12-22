@@ -1,0 +1,33 @@
+WHATWASIT? (UNSA GANI TO?) — DESKTOP END-USER LICENSE AGREEMENT (EULA)
+Copyright (c) 2026 Marcelo Rodrigo / WhatWasIT?. All Rights Reserved.
+
+PLEASE READ THIS LICENSE AGREEMENT CAREFULLY BEFORE INSTALLING WHATWASIT?.
+BY CLICKING "I AGREE" AND INSTALLING THIS APPLICATION, YOU AGREE TO THE TERMS BELOW:
+
+1. PROPRIETARY OWNERSHIP
+WhatWasIT? (Unsa Gani To?), including its desktop binaries, user interface,
+branding, artwork, and source code, is proprietary software owned exclusively
+by Marcelo Rodrigo / WhatWasIT?. All rights not expressly granted are reserved.
+
+2. PERMITTED USE
+You are granted a limited, non-exclusive, non-transferable, revocable license
+to install and use this official desktop application for personal,
+non-commercial memory organization on your own devices.
+
+3. PROHIBITED ACTIONS (NO STEALING, COPYING, OR REBRANDING)
+You agree that you will NOT:
+- Copy, redistribute, resell, rent, or host modified copies of this installer;
+- Reverse-engineer, decompile, unpack, or extract assets or code;
+- Remove or replace copyright notices, logos, or "WhatWasIT?" branding;
+- Claim authorship of this application or repackage it under another name.
+
+4. OFFLINE-FIRST DATA & PRIVACY
+Memories saved in Guest Mode or with Cloud Sync disabled remain strictly local
+on your computer. Enabling Cloud Sync requires signing in to an authorized
+account.
+
+5. NO WARRANTY
+This software is provided "AS IS" without warranty of any kind. The author is
+not liable for any data loss or indirect damages resulting from its use.
+
+If you do not agree to these terms, click "Cancel" to exit the installer.

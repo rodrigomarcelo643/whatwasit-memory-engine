@@ -9,7 +9,8 @@
   "files": [
     "dist/**/*",
     "electron/**/*",
-    "package.json"
+    "package.json",
+    "LICENSE"
   ],
   "win": {
     "icon": "public/icons/icon-512.png",
@@ -29,7 +30,8 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "WhatWasIT?"
+    "shortcutName": "WhatWasIT?",
+    "license": "build/LICENSE_EULA.txt"
   },
   "mac": {
     "icon": "public/icons/icon-512.png",
