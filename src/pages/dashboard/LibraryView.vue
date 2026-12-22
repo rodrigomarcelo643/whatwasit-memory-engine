@@ -14,9 +14,12 @@ import {
   Pencil,
   Plus,
   Scan,
+  Search,
+  SlidersHorizontal,
   Tag,
   Trash2,
   Vault,
+  X,
 } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BasePagination from '@/components/ui/BasePagination.vue'
@@ -35,6 +38,8 @@ const {
   filterMemories,
   updateMemory,
   deleteMemory,
+  renameSpace,
+  deleteSpace,
   openCaptureModal,
   openAddSpaceModal,
 } = useVaultStore()
@@ -52,6 +57,72 @@ const inspectorRef = ref<HTMLElement | null>(null)
 // CRUD Modal States
 const editingMemory = ref<DemoMemory | null>(null)
 const deletingMemory = ref<DemoMemory | null>(null)
+
+// Vault Space CRUD Modal States
+const renamingSpace = ref<string | null>(null)
+const renameSpaceDraft = ref('')
+const deletingSpace = ref<string | null>(null)
+const isManageSpacesOpen = ref(false)
+const manageSpacesQuery = ref('')
+
+const MAX_INLINE_SPACES = 5
+
+// Keep the inline strip strictly compact (never wraps into giant multi-row walls)
+const visibleInlineSpaces = computed(() => {
+  const list = spaces.value.slice(0, MAX_INLINE_SPACES)
+  if (
+    activeSpace.value &&
+    !list.some((s) => s.toLowerCase() === activeSpace.value.toLowerCase()) &&
+    spaces.value.some((s) => s.toLowerCase() === activeSpace.value.toLowerCase())
+  ) {
+    return [...list.slice(0, MAX_INLINE_SPACES - 1), activeSpace.value]
+  }
+  return list
+})
+
+const overflowSpacesCount = computed(() =>
+  Math.max(0, spaces.value.length - visibleInlineSpaces.value.length),
+)
+
+const filteredManageSpaces = computed(() => {
+  const q = manageSpacesQuery.value.trim().toLowerCase()
+  if (!q) return spaces.value
+  return spaces.value.filter((s) => s.toLowerCase().includes(q))
+})
+
+function openRenameSpace(spaceName: string) {
+  renamingSpace.value = spaceName
+  renameSpaceDraft.value = spaceName
+}
+
+function confirmRenameSpaceModal() {
+  if (!renamingSpace.value) return
+  const oldName = renamingSpace.value
+  const nextName = renameSpaceDraft.value.trim()
+  if (!nextName || nextName.toLowerCase() === oldName.toLowerCase()) {
+    renamingSpace.value = null
+    return
+  }
+  renameSpace(oldName, nextName)
+  renamingSpace.value = null
+  if (activeSpace.value.toLowerCase() === oldName.toLowerCase()) {
+    router.replace(`/dashboard/space/${encodeURIComponent(nextName)}`)
+  }
+}
+
+function confirmDeleteSpaceModal() {
+  if (!deletingSpace.value) return
+  const target = deletingSpace.value
+  deleteSpace(target)
+  deletingSpace.value = null
+  if (activeSpace.value.toLowerCase() === target.toLowerCase()) {
+    router.replace('/dashboard')
+  }
+}
+
+function countMemoriesInSpace(spaceName: string) {
+  return memories.value.filter((m) => m.category.toLowerCase() === spaceName.toLowerCase()).length
+}
 
 const viewTabs: BaseTabItem[] = [
   { id: 'grid', label: 'Grid', icon: LayoutGrid },
@@ -258,9 +329,32 @@ onBeforeUnmount(() => {
     <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <div class="flex items-center justify-between gap-3">
-          <h1 class="font-display text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
-            {{ activeSpace || `${userName}'s Vault` }}
-          </h1>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
+              {{ activeSpace || `${userName}'s Vault` }}
+            </h1>
+            <template v-if="activeSpace">
+              <button
+                type="button"
+                title="Rename this Vault Space"
+                aria-label="Rename this Vault Space"
+                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 transition-colors hover:border-brand-indigo/40 hover:bg-indigo-50 hover:text-brand-deep"
+                @click="openRenameSpace(activeSpace)"
+              >
+                <Pencil class="h-3.5 w-3.5" />
+              </button>
+              <button
+                v-if="spaces.length > 1"
+                type="button"
+                title="Delete this Vault Space"
+                aria-label="Delete this Vault Space"
+                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                @click="deletingSpace = activeSpace"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+              </button>
+            </template>
+          </div>
 
           <!-- Quick Capture button on mobile & md (when sidebar is hidden in drawer) -->
           <BaseButton
@@ -330,6 +424,80 @@ onBeforeUnmount(() => {
           <span>Compile Book</span>
         </BaseButton>
       </div>
+    </div>
+
+    <!-- Compact Single-Row Vault Spaces Strip (scales cleanly even with 50+ vaults) -->
+    <div class="mt-5 flex items-center gap-2 overflow-x-auto pb-1">
+      <button
+        type="button"
+        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all"
+        :class="
+          !activeSpace
+            ? 'border-brand-indigo bg-indigo-50 text-brand-deep shadow-2xs'
+            : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+        "
+        @click="handleSpaceChange('')"
+      >
+        <span>All Spaces</span>
+        <span class="rounded-full bg-white/90 px-1.5 py-0.2 text-[10px] font-bold text-slate-500">
+          {{ memories.length }}
+        </span>
+      </button>
+
+      <div
+        v-for="space in visibleInlineSpaces"
+        :key="space"
+        class="group inline-flex shrink-0 items-center gap-1 rounded-full border py-1 pr-1.5 pl-3 text-xs font-semibold transition-all"
+        :class="
+          activeSpace.toLowerCase() === space.toLowerCase()
+            ? 'border-brand-indigo bg-indigo-50 text-brand-deep shadow-2xs'
+            : 'border-slate-200/80 bg-white text-slate-700 hover:border-brand-indigo/35'
+        "
+      >
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 pr-1"
+          @click="handleSpaceChange(space)"
+        >
+          <Hash class="h-3 w-3 shrink-0 text-brand-indigo" />
+          <span class="max-w-[120px] truncate">{{ space }}</span>
+          <span class="rounded-full bg-slate-100 px-1.5 text-[10px] font-bold text-slate-500">
+            {{ countMemoriesInSpace(space) }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          :title="`Rename #${space}`"
+          :aria-label="`Rename ${space}`"
+          class="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-indigo-100 hover:text-brand-deep"
+          @click.stop="openRenameSpace(space)"
+        >
+          <Pencil class="h-2.5 w-2.5" />
+        </button>
+
+        <button
+          v-if="spaces.length > 1"
+          type="button"
+          :title="`Delete #${space}`"
+          :aria-label="`Delete ${space}`"
+          class="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600"
+          @click.stop="deletingSpace = space"
+        >
+          <Trash2 class="h-2.5 w-2.5" />
+        </button>
+      </div>
+
+      <!-- Overflow / Manage All Vaults Trigger -->
+      <button
+        type="button"
+        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-slate-300 bg-slate-50/80 px-3 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:border-brand-indigo hover:bg-indigo-50/60 hover:text-brand-deep"
+        @click="isManageSpacesOpen = true"
+      >
+        <SlidersHorizontal class="h-3 w-3 text-brand-indigo" />
+        <span v-if="overflowSpacesCount > 0">+{{ overflowSpacesCount }} more</span>
+        <span v-else>Manage All ({{ spaces.length }})</span>
+      </button>
     </div>
 
     <!-- Empty State -->
@@ -738,6 +906,187 @@ onBeforeUnmount(() => {
 
     <!-- Delete Confirmation Modal -->
     <Teleport to="body">
+      <!-- Searchable Manage All Vault Spaces Modal (handles 50+ spaces cleanly) -->
+      <div
+        v-if="isManageSpacesOpen"
+        class="fixed inset-0 z-[94] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+          @click="isManageSpacesOpen = false"
+        />
+        <div class="relative z-10 flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+          <div aria-hidden="true" class="mx-auto mt-3.5 h-1 w-12 shrink-0 rounded-full bg-slate-200/90" />
+
+          <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 pt-3 pb-4">
+            <div>
+              <h2 class="font-display text-lg font-extrabold text-slate-950">
+                All Vault Spaces ({{ spaces.length }})
+              </h2>
+              <p class="text-xs text-slate-500">Search, open, rename, or delete any Vault Space.</p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close spaces manager"
+              class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              @click="isManageSpacesOpen = false"
+            >
+              <X class="h-4 w-4" />
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-6 py-3">
+            <div class="relative flex-1">
+              <Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                v-model="manageSpacesQuery"
+                type="text"
+                placeholder="Search vault spaces..."
+                class="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-8 text-xs font-medium text-slate-800 focus:border-brand-indigo focus:outline-none"
+              />
+            </div>
+            <BaseButton
+              variant="primary"
+              size="sm"
+              @click="
+                () => {
+                  isManageSpacesOpen = false
+                  openAddSpaceModal()
+                }
+              "
+            >
+              <Plus class="h-3.5 w-3.5" />
+              <span>New</span>
+            </BaseButton>
+          </div>
+
+          <div class="flex-1 divide-y divide-slate-100 overflow-y-auto px-4 py-2">
+            <div
+              v-for="space in filteredManageSpaces"
+              :key="`mgr-${space}`"
+              class="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+            >
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+                @click="
+                  () => {
+                    isManageSpacesOpen = false
+                    handleSpaceChange(space)
+                  }
+                "
+              >
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-brand-indigo">
+                  <Hash class="h-3.5 w-3.5" />
+                </span>
+                <span class="truncate text-sm font-bold text-slate-900">{{ space }}</span>
+                <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                  {{ countMemoriesInSpace(space) }}
+                </span>
+              </button>
+
+              <div class="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  :title="`Rename #${space}`"
+                  class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-indigo-50 hover:text-brand-deep"
+                  @click="openRenameSpace(space)"
+                >
+                  <Pencil class="h-3.5 w-3.5" />
+                </button>
+                <button
+                  v-if="spaces.length > 1"
+                  type="button"
+                  :title="`Delete #${space}`"
+                  class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                  @click="deletingSpace = space"
+                >
+                  <Trash2 class="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <p
+              v-if="filteredManageSpaces.length === 0"
+              class="py-8 text-center text-xs font-medium text-slate-400"
+            >
+              No Vault Spaces match "{{ manageSpacesQuery }}".
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-if="renamingSpace"
+        class="fixed inset-0 z-[95] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+          @click="renamingSpace = null"
+        />
+        <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
+          <h2 class="font-display text-lg font-extrabold text-slate-950">Rename Vault Space</h2>
+          <p class="mt-1 text-xs text-slate-500">
+            All memories in <strong>#{{ renamingSpace }}</strong> will automatically move to the new name.
+          </p>
+          <form class="mt-4 space-y-4" @submit.prevent="confirmRenameSpaceModal">
+            <input
+              v-model="renameSpaceDraft"
+              type="text"
+              required
+              maxlength="80"
+              placeholder="New space name..."
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-brand-indigo focus:outline-none focus:ring-2 focus:ring-brand-indigo/15"
+            />
+            <div class="flex justify-end gap-2">
+              <BaseButton variant="secondary" size="sm" @click="renamingSpace = null">
+                Cancel
+              </BaseButton>
+              <BaseButton type="submit" variant="primary" size="sm" :disabled="!renameSpaceDraft.trim()">
+                Save Name
+              </BaseButton>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div
+        v-if="deletingSpace"
+        class="fixed inset-0 z-[95] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+          @click="deletingSpace = null"
+        />
+        <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
+          <h2 class="font-display text-lg font-extrabold text-slate-950">Delete #{{ deletingSpace }}?</h2>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+            This removes the <strong>#{{ deletingSpace }}</strong> Vault Space. Any memories inside it will be safely moved to another space so nothing is lost.
+          </p>
+          <div class="mt-6 flex justify-end gap-2">
+            <BaseButton variant="secondary" size="sm" @click="deletingSpace = null">
+              Cancel
+            </BaseButton>
+            <BaseButton
+              variant="primary"
+              size="sm"
+              class="!bg-rose-600 !bg-none hover:!bg-rose-700"
+              @click="confirmDeleteSpaceModal"
+            >
+              Delete Vault
+            </BaseButton>
+          </div>
+        </div>
+      </div>
+
       <div
         v-if="deletingMemory"
         class="fixed inset-0 z-[94] flex items-center justify-center p-4"
