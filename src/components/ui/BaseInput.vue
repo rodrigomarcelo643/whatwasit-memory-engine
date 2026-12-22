@@ -13,6 +13,9 @@ const props = withDefaults(
     autocomplete?: string
     disabled?: boolean
     error?: string | null
+    digitsOnly?: boolean
+    maxlength?: number
+    inputmode?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search'
   }>(),
   {
     id: undefined,
@@ -22,6 +25,9 @@ const props = withDefaults(
     autocomplete: undefined,
     disabled: false,
     error: null,
+    digitsOnly: false,
+    maxlength: undefined,
+    inputmode: undefined,
   },
 )
 
@@ -43,9 +49,33 @@ function focus() {
   inputRef.value?.focus()
 }
 
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter') {
+    emit('enter', event)
+    return
+  }
+  if (!props.digitsOnly) return
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const allowed = ['Backspace', 'Delete', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
+  if (allowed.includes(event.key)) return
+  if (!/^\d$/.test(event.key)) {
+    event.preventDefault()
+  }
+}
+
 function handleInput(event: Event) {
   const target = event.target as HTMLInputElement
-  emit('update:modelValue', target.value)
+  let val = target.value
+  if (props.digitsOnly) {
+    val = val.replace(/\D/g, '')
+  }
+  if (props.maxlength !== undefined && val.length > props.maxlength) {
+    val = val.slice(0, props.maxlength)
+  }
+  if (target.value !== val) {
+    target.value = val
+  }
+  emit('update:modelValue', val)
 }
 
 defineExpose({ focus })
@@ -112,11 +142,14 @@ defineExpose({ focus })
           :autocomplete="autocomplete"
           :disabled="disabled"
           :required="required"
+          :maxlength="maxlength"
+          :inputmode="inputmode ?? (digitsOnly ? 'numeric' : undefined)"
+          :pattern="digitsOnly ? '[0-9]*' : undefined"
           class="w-full bg-transparent text-sm font-medium text-[var(--color-input-text)] outline-none placeholder:text-transparent disabled:cursor-not-allowed disabled:opacity-60"
           @focus="isFocused = true"
           @blur="isFocused = false"
           @input="handleInput"
-          @keydown.enter="emit('enter', $event)"
+          @keydown="handleKeydown"
         />
       </div>
 
