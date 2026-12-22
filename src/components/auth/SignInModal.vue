@@ -5,6 +5,7 @@ import { animate } from 'framer-motion/dom'
 import {
   ArrowRight,
   CheckCircle2,
+  HardDrive,
   KeyRound,
   Mail,
   X,
@@ -12,6 +13,10 @@ import {
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import mainLogo from '@/assets/logo/main_logo.png'
+import { useVaultStore } from '@/composables/useVaultStore'
+import { useToast } from '@/composables/useToast'
+import { ApiError, USE_BACKEND } from '@/services/api'
+import { requestGoogleAccessToken } from '@/utils/googleAuth'
 
 const props = defineProps<{
   open: boolean
@@ -24,6 +29,8 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const { loginAsGuest, loginWithBackend, loginWithGoogleBackend } = useVaultStore()
+const toast = useToast()
 
 const backdropRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -33,6 +40,7 @@ const email = ref('')
 const password = ref('')
 const rememberMe = ref(true)
 const isSubmitting = ref(false)
+const isGoogleSubmitting = ref(false)
 const formError = ref<string | null>(null)
 const isSuccess = ref(false)
 
@@ -89,21 +97,79 @@ async function handleSubmit() {
   }
 
   isSubmitting.value = true
-  await new Promise((resolve) => setTimeout(resolve, 750))
-  isSubmitting.value = false
-  isSuccess.value = true
+  try {
+    if (USE_BACKEND) {
+      const user = await loginWithBackend(trimmedEmail, password.value)
+      isSubmitting.value = false
+      isSuccess.value = true
+      toast.success(`Signed in as ${user.displayName}`, 'Welcome Back')
+      setTimeout(() => {
+        emit('signed-in', user.email)
+        emit('close')
+        password.value = ''
+        isSuccess.value = false
+      }, 650)
+      return
+    }
 
-  setTimeout(() => {
-    emit('signed-in', trimmedEmail)
-    emit('close')
-    password.value = ''
-    isSuccess.value = false
-  }, 850)
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    isSubmitting.value = false
+    isSuccess.value = true
+
+    setTimeout(() => {
+      emit('signed-in', trimmedEmail)
+      emit('close')
+      password.value = ''
+      isSuccess.value = false
+    }, 650)
+  } catch (err) {
+    isSubmitting.value = false
+    const msg = err instanceof ApiError ? err.message : 'Unable to sign in. Please try again.'
+    formError.value = msg
+    toast.error(msg, 'Sign In Failed')
+  }
 }
 
-function handleGoogleSignIn() {
+async function handleGoogleSignIn() {
   formError.value = null
-  emit('signed-in', 'Google Account')
+  if (!USE_BACKEND) {
+    emit('signed-in', 'Google Account')
+    emit('close')
+    return
+  }
+
+  isGoogleSubmitting.value = true
+  try {
+    const accessToken = await requestGoogleAccessToken()
+    const result = await loginWithGoogleBackend({ accessToken })
+    isGoogleSubmitting.value = false
+
+    if (result.needsSignup) {
+      emit('close')
+      toast.info('Finish setting up your password & Vault Spaces.', 'Google Email Verified')
+      router.push('/signup?google=1')
+      return
+    }
+
+    isSuccess.value = true
+    toast.success(`Signed in with Google as ${result.user.displayName}`, 'Welcome Back')
+    setTimeout(() => {
+      emit('signed-in', result.user.email)
+      emit('close')
+      isSuccess.value = false
+    }, 600)
+  } catch (err) {
+    isGoogleSubmitting.value = false
+    formError.value =
+      err instanceof Error ? err.message : 'Google sign-in failed. Please try again.'
+  }
+}
+
+async function handleGuestSignIn() {
+  formError.value = null
+  await loginAsGuest('Guest User')
+  toast.info('Using Offline Guest Vault — all memories stay on this device.', 'Guest Mode Active')
+  emit('signed-in', 'Guest (Local Only)')
   emit('close')
 }
 
@@ -191,6 +257,7 @@ function goToForgotPassword() {
               size="lg"
               full-width
               class="mt-6"
+              :loading="isGoogleSubmitting"
               @click="handleGoogleSignIn"
             >
               <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" aria-hidden="true">
@@ -288,6 +355,31 @@ function goToForgotPassword() {
                 />
               </BaseButton>
             </form>
+
+            <!-- Divider -->
+            <div class="my-4 flex items-center gap-3">
+              <span class="h-px flex-1 bg-slate-200/80" />
+              <span class="text-[11px] font-semibold text-slate-400">or</span>
+              <span class="h-px flex-1 bg-slate-200/80" />
+            </div>
+
+            <!-- Guest Offline-First Mode -->
+            <div>
+              <BaseButton
+                type="button"
+                variant="ghost"
+                size="md"
+                full-width
+                class="border border-dashed border-slate-200/90 bg-slate-50/70 hover:border-brand-indigo/40 hover:bg-indigo-50/40"
+                @click="handleGuestSignIn"
+              >
+                <HardDrive class="h-4 w-4 text-brand-indigo" />
+                <span>Continue as Guest (Local Offline Only)</span>
+              </BaseButton>
+              <p class="mt-1.5 text-center text-[11px] text-slate-400">
+                All memories save locally on this device. Sign in anytime later to sync to cloud.
+              </p>
+            </div>
 
             <!-- Switch to Sign Up -->
             <div class="mt-5 border-t border-slate-100 pt-4 text-center">
