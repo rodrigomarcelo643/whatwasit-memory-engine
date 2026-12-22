@@ -28,11 +28,17 @@ coverage
 
 .eslintcache
 
-# Enviroment variables
-.env*
-.env.local
-.env.development
-.env.production
+# Environment variables (real credentials ignored; example templates allowed)
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Uploaded user files & runtime cache/rate-limit storage in Pure PHP backend
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/storage/cache/*
+backend/storage/ratelimit/*
 
 # Cypress
 /cypress/videos/
