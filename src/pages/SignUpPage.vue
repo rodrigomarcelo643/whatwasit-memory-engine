@@ -34,6 +34,8 @@ import SignInModal from '@/components/auth/SignInModal.vue'
 import LegalModal from '@/components/auth/LegalModal.vue'
 import AuthPageSkeleton from '@/components/ui/AuthPageSkeleton.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
+import { api, ApiError, USE_BACKEND } from '@/services/api'
+import { requestGoogleAccessToken } from '@/utils/googleAuth'
 
 const props = withDefaults(
   defineProps<{
@@ -45,7 +47,23 @@ const props = withDefaults(
 )
 
 const router = useRouter()
-const { triggerVaultOpening } = useVaultStore()
+const {
+  pendingGoogleSignup,
+  triggerVaultOpening,
+  registerWithBackend,
+  verifyEmailWithBackend,
+  loginWithGoogleBackend,
+  completeGoogleSignupWithBackend,
+  clearPendingGoogleSignup,
+} = useVaultStore()
+const isRegistering = ref(false)
+const isGoogleLoading = ref(false)
+const isGoogleOnboarding = computed(() => Boolean(pendingGoogleSignup.value))
+const isEmailVerified = ref(!USE_BACKEND)
+const verificationCode = ref('')
+const isVerifyingEmail = ref(false)
+const verificationError = ref<string | null>(null)
+const resendInfo = ref<string | null>(null)
 
 const isPageSkeleton = ref(true)
 const pageShellRef = ref<HTMLElement | null>(null)
@@ -74,6 +92,10 @@ watch(
 )
 
 onMounted(() => {
+  if (pendingGoogleSignup.value) {
+    email.value = pendingGoogleSignup.value.email
+    displayName.value = pendingGoogleSignup.value.displayName
+  }
   if (props.ready) finishPageSkeleton()
 })
 
@@ -129,6 +151,15 @@ const passwordStrength = computed(() => {
 
 // Step 2: Simple Details
 const displayName = ref('')
+
+watch(pendingGoogleSignup, (profile) => {
+  if (profile) {
+    email.value = profile.email
+    if (!displayName.value.trim()) {
+      displayName.value = profile.displayName
+    }
+  }
+})
 const primaryDevice = ref<'android' | 'ios' | 'web'>('android')
 const resurfacingFrequency = ref<'daily' | 'weekly' | 'biweekly' | 'off'>('weekly')
 
@@ -198,6 +229,7 @@ function submitAccountStep() {
     stepError.value = 'Please enter a valid email address.'
     return
   }
+
   if (!isPasswordValid.value) {
     stepError.value =
       'Password must be at least 8 characters and include uppercase, lowercase, and a special character.'
@@ -207,6 +239,7 @@ function submitAccountStep() {
     stepError.value = 'Passwords do not match.'
     return
   }
+
   if (!agreedToTerms.value) {
     stepError.value = 'Please agree to the Terms of Service and Privacy Policy to continue.'
     return
@@ -218,6 +251,36 @@ function submitAccountStep() {
   }
 
   currentStep.value = 2
+}
+
+async function handleGoogleSignUpStart() {
+  stepError.value = null
+  isGoogleLoading.value = true
+  try {
+    const accessToken = await requestGoogleAccessToken()
+    const result = await loginWithGoogleBackend({ accessToken })
+    isGoogleLoading.value = false
+
+    if (result.needsSignup) {
+      email.value = result.googleProfile.email
+      displayName.value = result.googleProfile.displayName
+      return
+    }
+
+    // Returning user: already registered, open dashboard directly
+    triggerVaultOpening(`Welcome back, ${result.user.displayName}`)
+    router.push('/dashboard')
+  } catch (err) {
+    isGoogleLoading.value = false
+    stepError.value =
+      err instanceof Error ? err.message : 'Google sign-in failed. Please try again.'
+  }
+}
+
+function disconnectGoogleSignup() {
+  clearPendingGoogleSignup()
+  email.value = ''
+  displayName.value = ''
 }
 
 function submitDetailsStep() {
@@ -265,19 +328,74 @@ function addCustomCategory() {
   customCategoryInput.value = ''
 }
 
-function finishOnboarding() {
+async function finishOnboarding() {
   stepError.value = null
   if (selectedCategoryIds.value.length === 0) {
     stepError.value = 'Pick at least 1 category for your starter dashboard.'
     return
   }
 
+  const deviceLabelMap: Record<typeof primaryDevice.value, string> = {
+    android: 'Android',
+    ios: 'iOS',
+    web: 'Web / Desktop',
+  }
+  const cadenceLabelMap: Record<typeof resurfacingFrequency.value, string> = {
+    daily: 'Daily',
+    weekly: 'Weekly',
+    biweekly: 'Monthly',
+    off: 'Manual only',
+  }
+
+  const bestPicks = selectedCategories.value.map((c) => c.name)
+
+  if (USE_BACKEND) {
+    isRegistering.value = true
+    try {
+      if (isGoogleOnboarding.value) {
+        await completeGoogleSignupWithBackend({
+          displayName: displayName.value.trim(),
+          password: password.value,
+          primaryDevice: deviceLabelMap[primaryDevice.value],
+          resurfacingFrequency: cadenceLabelMap[resurfacingFrequency.value],
+          bestPicks,
+        })
+        isEmailVerified.value = true
+      } else {
+        const res = await registerWithBackend({
+          displayName: displayName.value.trim(),
+          email: email.value.trim(),
+          password: password.value,
+          primaryDevice: deviceLabelMap[primaryDevice.value],
+          resurfacingFrequency: cadenceLabelMap[resurfacingFrequency.value],
+          bestPicks,
+        })
+        isEmailVerified.value = !res.requiresVerification
+        if (res.devVerificationCode) {
+          console.info(
+            `[WhatWasIT? Local Dev Verification Code for ${email.value.trim()}]: ${res.devVerificationCode}`,
+          )
+        }
+      }
+    } catch (err) {
+      isRegistering.value = false
+      stepError.value =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Cloud service is currently unavailable. Please try again later or continue as Guest.'
+      return
+    }
+    isRegistering.value = false
+  }
+
   const profile = {
     email: email.value.trim(),
     displayName: displayName.value.trim(),
-    primaryDevice: primaryDevice.value,
-    resurfacingFrequency: resurfacingFrequency.value,
-    bestPicks: selectedCategories.value.map((c) => c.name),
+    primaryDevice: deviceLabelMap[primaryDevice.value],
+    resurfacingFrequency: cadenceLabelMap[resurfacingFrequency.value],
+    bestPicks,
     completedAt: new Date().toISOString(),
   }
 
@@ -290,7 +408,49 @@ function finishOnboarding() {
   currentStep.value = 4
 }
 
+async function handleVerifyEmailCode() {
+  verificationError.value = null
+  const code = verificationCode.value.replace(/\D/g, '').slice(0, 6)
+  if (code.length !== 6) {
+    verificationError.value = 'Enter the 6-digit verification code sent to your email.'
+    return
+  }
+
+  isVerifyingEmail.value = true
+  try {
+    await verifyEmailWithBackend(email.value.trim(), code)
+    isEmailVerified.value = true
+    resendInfo.value = null
+  } catch (err) {
+    verificationError.value =
+      err instanceof ApiError ? err.message : 'Invalid or expired verification code.'
+  } finally {
+    isVerifyingEmail.value = false
+  }
+}
+
+async function handleResendVerificationCode() {
+  verificationError.value = null
+  resendInfo.value = null
+  try {
+    const res = await api.resendVerification(email.value.trim())
+    resendInfo.value = res.message
+    if (res.devVerificationCode) {
+      console.info(
+        `[WhatWasIT? Local Dev Verification Code for ${email.value.trim()}]: ${res.devVerificationCode}`,
+      )
+    }
+  } catch (err) {
+    verificationError.value =
+      err instanceof ApiError ? err.message : 'Unable to resend verification code.'
+  }
+}
+
 function enterDashboardWithVault() {
+  if (USE_BACKEND && !isEmailVerified.value) {
+    verificationError.value = 'Please verify your real email address first before opening your vault.'
+    return
+  }
   triggerVaultOpening(`Welcome, ${displayName.value.trim() || 'Explorer'}`)
   router.push('/dashboard')
 }
@@ -391,13 +551,97 @@ function handleModalSignIn(account: string) {
             <!-- ==================== STEP 1: CREATE ACCOUNT ==================== -->
             <div v-if="currentStep === 1">
               <h1 class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-                Create your account
+                {{ isGoogleOnboarding ? 'Complete your Google sign up' : 'Create your account' }}
               </h1>
               <p class="mt-1 text-sm text-slate-500">
-                Sign up to continue to your WhatWasIT? vault.
+                {{
+                  isGoogleOnboarding
+                    ? 'Your Google email is verified and auto-filled. Set a vault password below to finish setting up your account.'
+                    : 'Sign up to continue to your WhatWasIT? vault.'
+                }}
               </p>
 
-              <form class="mt-7 space-y-6" novalidate @submit.prevent="submitAccountStep">
+              <!-- First-Time Google Verified Banner -->
+              <div
+                v-if="isGoogleOnboarding && pendingGoogleSignup"
+                class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-3.5"
+              >
+                <div class="flex items-center gap-3">
+                  <img
+                    v-if="pendingGoogleSignup.avatar"
+                    :src="pendingGoogleSignup.avatar"
+                    :alt="pendingGoogleSignup.displayName"
+                    class="h-10 w-10 rounded-full object-cover ring-2 ring-white"
+                  />
+                  <div
+                    v-else
+                    class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-sm font-bold text-white"
+                  >
+                    {{ pendingGoogleSignup.displayName.charAt(0).toUpperCase() }}
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <p class="text-sm font-bold text-slate-900">
+                        {{ pendingGoogleSignup.displayName }}
+                      </p>
+                      <span
+                        class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+                      >
+                        <Check class="h-3 w-3" />
+                        Verified by Google
+                      </span>
+                    </div>
+                    <p class="text-xs font-medium text-slate-600">{{ pendingGoogleSignup.email }}</p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="cursor-pointer text-xs font-semibold text-slate-500 transition-colors hover:text-slate-900"
+                  @click="disconnectGoogleSignup"
+                >
+                  Use another email
+                </button>
+              </div>
+
+              <!-- Quick Google Sign-Up Option (when not yet connected) -->
+              <div v-else-if="USE_BACKEND" class="mt-6">
+                <BaseButton
+                  variant="secondary"
+                  size="lg"
+                  full-width
+                  :loading="isGoogleLoading"
+                  @click="handleGoogleSignUpStart"
+                >
+                  <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3a7.17 7.17 0 0 1-10.67-3.77H1.4v3.09A12 12 0 0 0 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.39 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.4a12 12 0 0 0 0 10.82l3.99-3.09Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.4 6.59l3.99 3.09A7.16 7.16 0 0 1 12 4.75Z"
+                    />
+                  </svg>
+                  <span>Continue with Google</span>
+                </BaseButton>
+
+                <div class="mt-5 flex items-center gap-3">
+                  <span class="h-px flex-1 bg-slate-200/80" />
+                  <span class="text-[11px] font-semibold text-slate-400">or sign up with email</span>
+                  <span class="h-px flex-1 bg-slate-200/80" />
+                </div>
+              </div>
+
+              <form class="mt-6 space-y-6" novalidate @submit.prevent="submitAccountStep">
                 <BaseInput
                   id="signup-email"
                   v-model="email"
@@ -405,6 +649,7 @@ function handleModalSignIn(account: string) {
                   type="email"
                   autocomplete="email"
                   :icon="Mail"
+                  :disabled="isGoogleOnboarding"
                   required
                 />
 
@@ -412,7 +657,7 @@ function handleModalSignIn(account: string) {
                   <BaseInput
                     id="signup-password"
                     v-model="password"
-                    label="Password"
+                    :label="isGoogleOnboarding ? 'Create Account Password' : 'Password'"
                     type="password"
                     autocomplete="new-password"
                     :icon="KeyRound"
@@ -768,28 +1013,116 @@ function handleModalSignIn(account: string) {
                   <span>Back</span>
                 </BaseButton>
 
-                <BaseButton variant="primary" size="md" sheen @click="finishOnboarding">
-                  <span class="relative">Finish Setup</span>
-                  <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                <BaseButton
+                  variant="primary"
+                  size="md"
+                  sheen
+                  :loading="isRegistering"
+                  @click="finishOnboarding"
+                >
+                  <span class="relative">{{ isRegistering ? 'Creating Vault...' : 'Finish Setup' }}</span>
+                  <ArrowRight
+                    v-if="!isRegistering"
+                    class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  />
                 </BaseButton>
               </div>
             </div>
 
-            <!-- ==================== STEP 4: ONBOARDING COMPLETE ==================== -->
+            <!-- ==================== STEP 4: EMAIL AUTHORIZATION & COMPLETE ==================== -->
             <div v-else class="py-4 text-center">
-              <div
-                class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80"
-              >
-                <CheckCircle2 class="h-7 w-7" />
-              </div>
+              <!-- Email Verification Gate (required before accessing dashboard) -->
+              <template v-if="!isEmailVerified">
+                <div
+                  class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-brand-indigo ring-1 ring-indigo-200/80"
+                >
+                  <Mail class="h-7 w-7" />
+                </div>
 
-              <h1 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-                You're all set, <span class="brand-gradient-text">{{ displayName }}</span>!
-              </h1>
-              <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
-                Your Memory Vault preferences and Best Picks are saved locally for your upcoming
-                dashboard.
-              </p>
+                <h1 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                  Authorize your email
+                </h1>
+                <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
+                  Only verified accounts can access the Memory Vault. Enter the 6-digit verification
+                  code for <strong class="text-slate-800">{{ email }}</strong>.
+                </p>
+
+                <div
+                  v-if="verificationError"
+                  role="alert"
+                  class="mx-auto mt-4 max-w-md rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700"
+                >
+                  {{ verificationError }}
+                </div>
+                <div
+                  v-if="resendInfo"
+                  class="mx-auto mt-4 max-w-md rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700"
+                >
+                  {{ resendInfo }}
+                </div>
+
+                <form
+                  class="mx-auto mt-6 max-w-sm space-y-5 text-left"
+                  @submit.prevent="handleVerifyEmailCode"
+                >
+                  <BaseInput
+                    id="signup-verify-code"
+                    v-model="verificationCode"
+                    label="6-Digit Verification Code"
+                    type="text"
+                    inputmode="numeric"
+                    :icon="KeyRound"
+                    required
+                  />
+
+                  <BaseButton
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    full-width
+                    sheen
+                    :loading="isVerifyingEmail"
+                  >
+                    <span class="relative">
+                      {{ isVerifyingEmail ? 'Authorizing...' : 'Verify & Unlock Vault' }}
+                    </span>
+                    <ArrowRight v-if="!isVerifyingEmail" class="relative h-4 w-4" />
+                  </BaseButton>
+                </form>
+
+                <div class="mt-4 flex items-center justify-center gap-4 text-xs">
+                  <button
+                    type="button"
+                    class="cursor-pointer font-semibold text-brand-deep hover:text-brand-purple"
+                    @click="handleResendVerificationCode"
+                  >
+                    Resend code
+                  </button>
+                  <span class="text-slate-300">·</span>
+                  <button
+                    type="button"
+                    class="cursor-pointer font-semibold text-slate-500 hover:text-slate-800"
+                    @click="currentStep = 1"
+                  >
+                    Change email
+                  </button>
+                </div>
+              </template>
+
+              <!-- Verified & Ready -->
+              <template v-else>
+                <div
+                  class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80"
+                >
+                  <CheckCircle2 class="h-7 w-7" />
+                </div>
+
+                <h1 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                  You're all set, <span class="brand-gradient-text">{{ displayName }}</span>!
+                </h1>
+                <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
+                  Your email is verified and your Memory Vault is unlocked and ready.
+                </p>
 
               <div class="mt-6 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-5 text-left">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
@@ -826,6 +1159,7 @@ function handleModalSignIn(account: string) {
                   <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </BaseButton>
               </div>
+              </template>
             </div>
           </div>
         </div>
