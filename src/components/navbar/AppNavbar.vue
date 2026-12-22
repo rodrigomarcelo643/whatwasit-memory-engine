@@ -191,7 +191,12 @@ function handleSignUp() {
       />
 
       <div class="mt-4 border-t border-slate-100 pt-4 sm:hidden">
-        <NavbarAuthActions full-width @sign-in="handleSignIn" @sign-up="handleSignUp" />
+        <NavbarAuthActions
+          full-width
+          @sign-in="handleSignIn"
+          @sign-up="handleSignUp"
+          @dashboard="isMobileMenuOpen = false"
+        />
       </div>
     </div>
   </header>
