@@ -11,6 +11,8 @@ import ConnectionsView from '@/pages/dashboard/ConnectionsView.vue'
 import ResurfacingView from '@/pages/dashboard/ResurfacingView.vue'
 import SettingsView from '@/pages/dashboard/SettingsView.vue'
 import VaultBookView from '@/pages/dashboard/VaultBookView.vue'
+import { isGuestModeActive } from '@/composables/useVaultStore'
+import { api, getAuthToken, setAuthToken, USE_BACKEND } from '@/services/api'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.VITE_BASE_URL),
@@ -98,6 +100,41 @@ const router = createRouter({
     }
     return { top: 0, behavior: 'smooth' }
   },
+})
+
+let verifiedSessionToken: string | null = null
+
+// Gate all /dashboard routes: allow verified signed-in accounts OR offline-first Guest Mode
+router.beforeEach(async (to) => {
+  if (to.path.startsWith('/dashboard') && USE_BACKEND) {
+    if (isGuestModeActive()) {
+      return true
+    }
+
+    const token = getAuthToken()
+    if (!token) {
+      verifiedSessionToken = null
+      return { path: '/signup', query: { redirect: to.fullPath, reason: 'auth_required' } }
+    }
+
+    // Verify token authenticity against the Pure PHP backend once per session
+    if (verifiedSessionToken !== token) {
+      try {
+        const res = await api.me()
+        if (!res.user?.emailVerified) {
+          setAuthToken(null)
+          verifiedSessionToken = null
+          return { path: '/signup', query: { redirect: to.fullPath, reason: 'verify_required' } }
+        }
+        verifiedSessionToken = token
+      } catch {
+        setAuthToken(null)
+        verifiedSessionToken = null
+        return { path: '/signup', query: { redirect: to.fullPath, reason: 'auth_required' } }
+      }
+    }
+  }
+  return true
 })
 
 export default router
