@@ -19,6 +19,7 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import SignInModal from '@/components/auth/SignInModal.vue'
 import AuthPageSkeleton from '@/components/ui/AuthPageSkeleton.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
+import { api, ApiError, USE_BACKEND } from '@/services/api'
 
 const props = withDefaults(
   defineProps<{
@@ -162,11 +163,24 @@ async function submitEmailStep() {
   }
 
   isSubmitting.value = true
-  await new Promise((r) => setTimeout(r, 600))
-  isSubmitting.value = false
-  otpDigits.value = ['', '', '', '', '', '']
-  startResendCooldown()
-  currentStep.value = 2
+  try {
+    if (USE_BACKEND) {
+      const res = await api.forgotPassword(trimmed)
+      if (res.devOtp) {
+        console.info(`[WhatWasIT? Local Dev OTP for ${trimmed}]: ${res.devOtp}`)
+      }
+    } else {
+      await new Promise((r) => setTimeout(r, 600))
+    }
+    isSubmitting.value = false
+    otpDigits.value = ['', '', '', '', '', '']
+    startResendCooldown()
+    currentStep.value = 2
+  } catch (err) {
+    isSubmitting.value = false
+    stepError.value =
+      err instanceof ApiError ? err.message : 'Could not send recovery code. Please try again.'
+  }
 }
 
 function handleOtpInput(index: number, event: Event) {
@@ -213,10 +227,20 @@ async function submitCodeStep() {
   currentStep.value = 3
 }
 
-function handleResendCode() {
+async function handleResendCode() {
   if (resendCooldown.value > 0) return
   otpDigits.value = ['', '', '', '', '', '']
   startResendCooldown()
+  if (USE_BACKEND && email.value.trim()) {
+    try {
+      const res = await api.forgotPassword(email.value.trim())
+      if (res.devOtp) {
+        console.info(`[WhatWasIT? Local Dev OTP for ${email.value.trim()}]: ${res.devOtp}`)
+      }
+    } catch {
+      // Ignore resend errors
+    }
+  }
   otpRefs.value[0]?.focus()
 }
 
@@ -233,9 +257,23 @@ async function submitNewPasswordStep() {
   }
 
   isSubmitting.value = true
-  await new Promise((r) => setTimeout(r, 650))
-  isSubmitting.value = false
-  currentStep.value = 4
+  try {
+    if (USE_BACKEND) {
+      await api.resetPassword({
+        email: email.value.trim(),
+        otp: otpDigits.value.join(''),
+        newPassword: newPassword.value,
+      })
+    } else {
+      await new Promise((r) => setTimeout(r, 650))
+    }
+    isSubmitting.value = false
+    currentStep.value = 4
+  } catch (err) {
+    isSubmitting.value = false
+    stepError.value =
+      err instanceof ApiError ? err.message : 'Could not reset password. Please check your code.'
+  }
 }
 
 onBeforeUnmount(() => {
