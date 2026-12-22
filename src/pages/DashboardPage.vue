@@ -19,12 +19,17 @@ import {
   X,
 } from 'lucide-vue-next'
 import DashboardSidebar from '@/components/dashboard/DashboardSidebar.vue'
+import DesktopScreenshotBanner from '@/components/dashboard/DesktopScreenshotBanner.vue'
 import LogoutConfirmModal from '@/components/dashboard/LogoutConfirmModal.vue'
 import QuickCaptureModal from '@/components/dashboard/QuickCaptureModal.vue'
+import SignInModal from '@/components/auth/SignInModal.vue'
+import SyncConfirmModal from '@/components/dashboard/SyncConfirmModal.vue'
+import VaultLockScreen from '@/components/dashboard/VaultLockScreen.vue'
 import VaultTourOverlay from '@/components/dashboard/VaultTourOverlay.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import PageSkeleton, { type SkeletonVariant } from '@/components/ui/PageSkeleton.vue'
+import { useDesktopCapture } from '@/composables/useDesktopCapture'
 import { useVaultStore } from '@/composables/useVaultStore'
 import { useVaultTour } from '@/composables/useVaultTour'
 import type { MemoryDetailKind } from '@/utils/memoryDetails'
@@ -44,6 +49,10 @@ const router = useRouter()
 const {
   userName,
   userEmail,
+  userAvatar,
+  isGuestMode,
+  isCloudAuthModalOpen,
+  vaultLockEnabled,
   isOfflineMode,
   searchQuery,
   isCaptureModalOpen,
@@ -52,6 +61,8 @@ const {
   spaces,
   memories,
   activeReminders,
+  hydrateFromBackend,
+  logout,
   addMemory,
   addSpace,
   toggleOfflineMode,
@@ -59,6 +70,8 @@ const {
   closeCaptureModal,
   openAddSpaceModal,
   closeAddSpaceModal,
+  closeCloudAuthModal,
+  triggerVaultOpening,
 } = useVaultStore()
 
 const sidebarCollapsed = ref(false)
@@ -69,6 +82,7 @@ const isProfileMenuOpen = ref(false)
 const tourMenuRef = ref<HTMLElement | null>(null)
 const isTourMenuOpen = ref(false)
 const { isTourActive, currentStep, startFullTour, startPageTour, hasSeenTour } = useVaultTour()
+const { startDesktopListeners, stopDesktopListeners } = useDesktopCapture()
 
 // Global Dashboard & Page Skeleton States
 const isDashboardBooting = ref(true)
@@ -85,8 +99,34 @@ const newSpaceName = ref('')
 // Logout Confirmation Modal
 const isLogoutModalOpen = ref(false)
 
-function confirmLogout() {
+// GCash-Style Vault MPIN Lock State (unlocked once per browser tab session)
+const VAULT_UNLOCK_SESSION_KEY = 'whatwasit_vault_unlocked_session'
+const isVaultUnlockedThisSession = ref(
+  typeof sessionStorage !== 'undefined' && sessionStorage.getItem(VAULT_UNLOCK_SESSION_KEY) === '1',
+)
+const showVaultLockOverlay = computed(
+  () => vaultLockEnabled.value && !isVaultUnlockedThisSession.value && !isVaultOpening.value,
+)
+
+function handleVaultMpinUnlocked() {
+  isVaultUnlockedThisSession.value = true
+  try {
+    sessionStorage.setItem(VAULT_UNLOCK_SESSION_KEY, '1')
+  } catch {
+    // Ignore
+  }
+  triggerVaultOpening(`Welcome, ${userName.value}`, { force: true })
+}
+
+async function confirmLogout() {
   isLogoutModalOpen.value = false
+  isVaultUnlockedThisSession.value = false
+  try {
+    sessionStorage.removeItem(VAULT_UNLOCK_SESSION_KEY)
+  } catch {
+    // Ignore
+  }
+  await logout()
   router.push('/')
 }
 
@@ -258,6 +298,8 @@ function launchPageTour() {
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown)
   document.addEventListener('mousedown', handleOutsideClick)
+  startDesktopListeners()
+  void hydrateFromBackend()
   if (props.ready && !isVaultOpening.value) {
     startBootSequence()
   }
@@ -266,6 +308,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
   document.removeEventListener('mousedown', handleOutsideClick)
+  stopDesktopListeners()
   if (bootTimer) clearTimeout(bootTimer)
   if (routeTimer) clearTimeout(routeTimer)
 })
@@ -400,21 +443,32 @@ function submitNewSpace() {
 
         <!-- Right: Sync Status + Resurfacing Bell + User Profile -->
         <div class="flex shrink-0 items-center gap-2">
-          <!-- Subtle Sync Indicator -->
+          <!-- Cloud Sync Toggle Switch Pill -->
           <button
             type="button"
-            :title="isOfflineMode ? 'Not synced yet · Saved locally only' : 'Local + Cloud synced'"
-            class="hidden cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors md:inline-flex"
+            role="switch"
+            :aria-checked="!isOfflineMode"
+            :title="isOfflineMode ? 'Cloud Sync OFF · Click to enable' : 'Cloud Sync ON · Click to pause'"
+            class="hidden cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-all md:inline-flex"
             :class="
               isOfflineMode
-                ? 'border-amber-200/80 bg-amber-50/70 text-amber-800 hover:bg-amber-50'
-                : 'border-slate-200/80 bg-slate-50/80 text-slate-600 hover:bg-white'
+                ? 'border-amber-200/80 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70'
+                : 'border-emerald-200/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70'
             "
             @click="toggleOfflineMode"
           >
             <WifiOff v-if="isOfflineMode" class="h-3.5 w-3.5 text-amber-600" />
             <Cloud v-else class="h-3.5 w-3.5 text-emerald-600" />
             <span>{{ isOfflineMode ? 'Not Synced' : 'Synced' }}</span>
+            <span
+              class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-200"
+              :class="isOfflineMode ? 'bg-amber-300' : 'bg-emerald-500'"
+            >
+              <span
+                class="inline-block h-3 w-3 rounded-full bg-white shadow-2xs transition-transform duration-200"
+                :class="isOfflineMode ? 'translate-x-0.5' : 'translate-x-3.5'"
+              />
+            </span>
           </button>
 
           <!-- Interactive Walkthrough Guide Menu -->
@@ -492,9 +546,16 @@ function submitNewSpace() {
               @click="isProfileMenuOpen = !isProfileMenuOpen"
             >
               <span
-                class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-deep to-brand-purple font-display text-xs font-extrabold text-white"
+                class="flex h-7 w-7 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-brand-deep to-brand-purple font-display text-xs font-extrabold text-white"
               >
-                {{ userInitial }}
+                <img
+                  v-if="userAvatar"
+                  :src="userAvatar"
+                  :alt="userName"
+                  referrerpolicy="no-referrer"
+                  class="h-full w-full object-cover"
+                />
+                <span v-else>{{ userInitial }}</span>
               </span>
               <span class="hidden max-w-[110px] truncate text-xs font-bold text-slate-800 lg:inline">
                 {{ userName }}
@@ -608,5 +669,35 @@ function submitNewSpace() {
 
     <!-- Game-Style Interactive Spotlight Walkthrough Overlay -->
     <VaultTourOverlay />
+
+    <!-- Desktop Snipping Tool / Screenshots Folder Detection Toast -->
+    <DesktopScreenshotBanner />
+
+    <!-- GCash-Style 4-Digit Vault MPIN Lock Screen -->
+    <VaultLockScreen
+      v-if="showVaultLockOverlay"
+      @unlocked="handleVaultMpinUnlocked"
+      @logout="confirmLogout"
+    />
+
+    <!-- Cloud Sync Authorization Modal (shown when Guest tries to enable Cloud Sync) -->
+    <SignInModal
+      :open="isCloudAuthModalOpen"
+      @close="closeCloudAuthModal"
+      @signed-in="
+        () => {
+          closeCloudAuthModal()
+        }
+      "
+      @switch-to-signup="
+        () => {
+          closeCloudAuthModal()
+          router.push('/signup')
+        }
+      "
+    />
+
+    <!-- Sync vs Retain Confirmation Modal for Unsynced Local Files -->
+    <SyncConfirmModal />
   </div>
 </template>
