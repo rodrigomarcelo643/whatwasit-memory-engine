@@ -11,6 +11,7 @@ import {
   Crown,
   Download,
   FileText,
+  FolderSearch,
   HardDrive,
   Hash,
   Info,
@@ -21,6 +22,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Scissors,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -36,10 +38,18 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect, { type BaseSelectOption } from '@/components/ui/BaseSelect.vue'
 import BaseTabs, { type BaseTabItem } from '@/components/ui/BaseTabs.vue'
 import { VAULT_PLANS, type VaultPlanId, useVaultStore } from '@/composables/useVaultStore'
+import { useDesktopCapture } from '@/composables/useDesktopCapture'
+import { useLocalVaultFolder } from '@/composables/useLocalVaultFolder'
+import { usePwaInstall } from '@/composables/usePwaInstall'
+import { useToast } from '@/composables/useToast'
+import { api, API_BASE_URL, ApiError, getAuthToken, USE_BACKEND } from '@/services/api'
 
 const {
   userName,
   userEmail,
+  hasPassword,
+  vaultLockEnabled,
+  hasVaultLockPassword,
   userBio,
   userAvatar,
   primaryDevice,
@@ -55,10 +65,171 @@ const {
   toggleOfflineMode,
   updateProfile,
   upgradePlan,
+  saveVaultLockSetting,
   addSpace,
   renameSpace,
   deleteSpace,
 } = useVaultStore()
+
+const {
+  isSupported: isLocalFolderSupported,
+  isConnected: isLocalFolderConnected,
+  needsPermissionResume: localFolderNeedsResume,
+  folderName: localFolderName,
+  isSyncingFolder: isSyncingLocalFolder,
+  lastSyncedAt: localFolderLastSynced,
+  syncedFileCount: localFolderFileCount,
+  folderError: localFolderError,
+  connectLocalVaultFolder,
+  resumeLocalVaultFolder,
+  syncAllToLocalFolder,
+  disconnectLocalVaultFolder,
+} = useLocalVaultFolder()
+
+async function handleResumeLocalVaultFolder() {
+  const ok = await resumeLocalVaultFolder(spaces.value, memories.value)
+  if (ok) {
+    showToast(`Resumed "${localFolderName.value}" (${localFolderFileCount.value} organized files)`)
+  }
+}
+
+async function handleConnectLocalVaultFolder() {
+  const ok = await connectLocalVaultFolder(spaces.value, memories.value)
+  if (ok) {
+    showToast(`Organized ${localFolderFileCount.value} vault files into "${localFolderName.value}"`)
+  }
+}
+
+async function handleSyncLocalVaultFolderNow() {
+  const ok = await syncAllToLocalFolder(spaces.value, memories.value)
+  if (ok) {
+    showToast(`Synced ${localFolderFileCount.value} organized files to "${localFolderName.value}"`)
+  }
+}
+
+function handleDisconnectLocalVaultFolder() {
+  disconnectLocalVaultFolder()
+  showToast('Disconnected local computer Vault folder')
+}
+
+const { canInstall: canInstallPwa, isInstalled: isPwaInstalled, triggerInstall: triggerPwaInstall } =
+  usePwaInstall()
+
+async function handleInstallDesktopPwa() {
+  const result = await triggerPwaInstall()
+  if (result === 'accepted') {
+    showToast('WhatWasIT? installed as a Desktop App!')
+  } else if (result === 'unavailable') {
+    showToast('Use your browser address bar Install icon (or Chrome Menu -> Cast, save, and share -> Install page as app)')
+  }
+}
+
+const {
+  clipboardWatchEnabled,
+  clipboardPermission,
+  notificationPermission,
+  lastWatcherError,
+  isClipboardReadSupported,
+  enableClipboardWatch,
+  disableClipboardWatch,
+  requestOsNotificationPermission,
+} = useDesktopCapture()
+
+const DESKTOP_APPS_KEY = 'whatwasit_authorized_desktop_apps'
+
+function loadAuthorizedDesktopApps(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(DESKTOP_APPS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      return {
+        snippingTool: Boolean(parsed.snippingTool),
+        shareX: Boolean(parsed.shareX),
+      }
+    }
+  } catch {
+    // Ignore
+  }
+  return { snippingTool: false, shareX: false }
+}
+
+function saveAuthorizedDesktopApps(state: Record<string, boolean>) {
+  try {
+    localStorage.setItem(DESKTOP_APPS_KEY, JSON.stringify(state))
+  } catch {
+    // Ignore
+  }
+}
+
+const authorizedDesktopApps = ref<Record<string, boolean>>(loadAuthorizedDesktopApps())
+
+function toggleDesktopAppAuth(appKey: 'snippingTool' | 'shareX', appLabel: string) {
+  authorizedDesktopApps.value[appKey] = !authorizedDesktopApps.value[appKey]
+  saveAuthorizedDesktopApps(authorizedDesktopApps.value)
+  showToast(
+    authorizedDesktopApps.value[appKey]
+      ? `${appLabel} authorized for Vault Capture`
+      : `${appLabel} access revoked`,
+  )
+}
+
+function downloadCompanionBridgeLauncher() {
+  const token = getAuthToken() || 'PASTE_YOUR_TOKEN_HERE'
+  const space = spaces.value[0] || 'Personal'
+  const script = [
+    '# WhatWasIT? Authorized Windows Apps Launcher (Snipping Tool, PrtScn, ShareX, Greenshot)',
+    `$ApiUrl = "${API_BASE_URL}"`,
+    `$Token = "${token}"`,
+    `$DefaultSpace = "${space}"`,
+    '& "C:\\xampp\\htdocs\\whatwasit-app\\desktop-bridge\\whatwasit-bridge.ps1" -ApiUrl $ApiUrl -Token $Token -DefaultSpace $DefaultSpace',
+  ].join('\r\n')
+
+  const blob = new Blob([script], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'connect-whatwasit-apps.ps1'
+  a.click()
+  URL.revokeObjectURL(url)
+
+  authorizedDesktopApps.value.snippingTool = true
+  authorizedDesktopApps.value.shareX = true
+  saveAuthorizedDesktopApps(authorizedDesktopApps.value)
+  showToast('Downloaded connect-whatwasit-apps.ps1 — right-click -> Run with PowerShell')
+}
+
+async function copyCompanionCommand() {
+  const token = getAuthToken() || 'SIGN_IN_FIRST'
+  const space = spaces.value[0] || 'Personal'
+  const cmd = `powershell -ExecutionPolicy Bypass -File "C:\\xampp\\htdocs\\whatwasit-app\\desktop-bridge\\whatwasit-bridge.ps1" -ApiUrl "${API_BASE_URL}" -Token "${token}" -DefaultSpace "${space}"`
+  try {
+    await navigator.clipboard.writeText(cmd)
+    authorizedDesktopApps.value.snippingTool = true
+    saveAuthorizedDesktopApps(authorizedDesktopApps.value)
+    showToast('Copied PowerShell companion command — paste in Terminal to connect installed apps')
+  } catch {
+    showToast('Unable to copy automatically — use Download Launcher instead')
+  }
+}
+
+async function handleToggleClipboardWatch() {
+  if (clipboardWatchEnabled.value) {
+    disableClipboardWatch()
+    showToast('Snipping Tool clipboard auto-detector paused')
+  } else {
+    const ok = await enableClipboardWatch()
+    if (ok) {
+      showToast('Snipping Tool clipboard detector enabled (Read-Only)')
+    }
+  }
+}
+
+async function handleEnableOsNotifications() {
+  const ok = await requestOsNotificationPermission()
+  if (ok) {
+    showToast('OS Desktop Notifications enabled for background captures')
+  }
+}
 
 const VALID_TABS = ['profile', 'security', 'vault', 'billing', 'data']
 const route = useRoute()
@@ -86,8 +257,7 @@ function handleSelectPlan(planId: VaultPlanId) {
   showToast(`Switched to ${VAULT_PLANS[planId].name} (${VAULT_PLANS[planId].quotaLabel} Cloud Sync)`)
 }
 
-const toastMessage = ref<string | null>(null)
-let toastTimer: ReturnType<typeof setTimeout> | null = null
+const toast = useToast()
 
 const settingsTabs: BaseTabItem[] = [
   { id: 'profile', label: 'Profile', icon: UserRound },
@@ -97,12 +267,8 @@ const settingsTabs: BaseTabItem[] = [
   { id: 'data', label: 'Data & Storage', icon: HardDrive },
 ]
 
-function showToast(msg: string) {
-  toastMessage.value = msg
-  if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toastMessage.value = null
-  }, 2600)
+function showToast(msg: string, variant: 'success' | 'error' | 'warning' | 'info' = 'success') {
+  toast.showToast(msg, variant)
 }
 
 // ==================== 1. PROFILE CRUD ====================
@@ -111,6 +277,15 @@ const draftName = ref(userName.value)
 const draftEmail = ref(userEmail.value)
 const draftBio = ref(userBio.value)
 const draftAvatar = ref<string | null>(userAvatar.value)
+
+watch([userName, userEmail, userBio, userAvatar], ([n, e, b, a]) => {
+  if (!isProfileDirty.value) {
+    draftName.value = n
+    draftEmail.value = e
+    draftBio.value = b
+    draftAvatar.value = a
+  }
+})
 
 const userInitial = computed(() =>
   draftName.value.trim() ? draftName.value.trim().charAt(0).toUpperCase() : 'W',
@@ -159,7 +334,108 @@ const currentPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
 const passwordError = ref<string | null>(null)
-const localVaultLock = ref(false)
+const currentVaultLockDraft = ref('')
+const vaultLockDraft = ref('')
+const confirmVaultLockDraft = ref('')
+const vaultLockError = ref<string | null>(null)
+const isSavingVaultLock = ref(false)
+const showVaultLockForm = ref(false)
+
+const vaultLockConfirmError = computed(() =>
+  confirmVaultLockDraft.value.length > 0 && confirmVaultLockDraft.value !== vaultLockDraft.value
+    ? 'Vault MPINs do not match.'
+    : null,
+)
+
+const vaultLockMatches = computed(
+  () =>
+    vaultLockDraft.value.replace(/\D/g, '').length === 4 &&
+    confirmVaultLockDraft.value === vaultLockDraft.value,
+)
+
+function closeVaultLockForm() {
+  showVaultLockForm.value = false
+  currentVaultLockDraft.value = ''
+  vaultLockDraft.value = ''
+  confirmVaultLockDraft.value = ''
+  vaultLockError.value = null
+}
+
+async function handleToggleVaultLock() {
+  vaultLockError.value = null
+  if (vaultLockEnabled.value) {
+    isSavingVaultLock.value = true
+    try {
+      await saveVaultLockSetting(false)
+      showVaultLockForm.value = false
+      showToast('Vault Lock disabled', 'info')
+    } catch (err) {
+      vaultLockError.value = err instanceof ApiError ? err.message : 'Unable to disable Vault Lock.'
+    } finally {
+      isSavingVaultLock.value = false
+    }
+    return
+  }
+
+  // Enabling: if a vault password is already stored in DB, enable right away; otherwise ask to set one
+  if (hasVaultLockPassword.value) {
+    isSavingVaultLock.value = true
+    try {
+      await saveVaultLockSetting(true)
+      showToast('Vault Lock enabled', 'success')
+    } catch (err) {
+      vaultLockError.value = err instanceof ApiError ? err.message : 'Unable to enable Vault Lock.'
+    } finally {
+      isSavingVaultLock.value = false
+    }
+  } else {
+    showVaultLockForm.value = true
+  }
+}
+
+async function handleSaveVaultLockPassword() {
+  vaultLockError.value = null
+  const currentPw = currentVaultLockDraft.value.replace(/\D/g, '').slice(0, 4)
+  const pw = vaultLockDraft.value.replace(/\D/g, '').slice(0, 4)
+  const confirmPw = confirmVaultLockDraft.value.replace(/\D/g, '').slice(0, 4)
+
+  if (hasVaultLockPassword.value && currentPw.length !== 4) {
+    vaultLockError.value = 'Enter your current 4-digit Vault MPIN first.'
+    return
+  }
+  if (pw.length !== 4) {
+    vaultLockError.value = 'Enter a 4-digit numeric Vault MPIN (e.g. 1234).'
+    return
+  }
+  if (pw !== confirmPw) {
+    vaultLockError.value = 'New Vault MPIN and confirmation do not match.'
+    return
+  }
+
+  isSavingVaultLock.value = true
+  try {
+    await saveVaultLockSetting(true, pw, hasVaultLockPassword.value ? currentPw : undefined)
+    closeVaultLockForm()
+    showToast(
+      hasVaultLockPassword.value
+        ? 'Vault MPIN updated'
+        : 'Vault MPIN enabled',
+      'success',
+    )
+  } catch (err) {
+    vaultLockError.value = err instanceof ApiError ? err.message : 'Could not save Vault MPIN.'
+  } finally {
+    isSavingVaultLock.value = false
+  }
+}
+
+watch(primaryDevice, (val) => {
+  updateProfile({ primaryDevice: val })
+})
+
+watch(resurfacingFrequency, (val) => {
+  updateProfile({ resurfacingFrequency: val })
+})
 
 const passwordChecks = computed(() => [
   { id: 'length', label: 'At least 8 characters', passed: newPassword.value.length >= 8 },
@@ -192,9 +468,9 @@ const passwordsMatch = computed(
   () => confirmPassword.value.length > 0 && confirmPassword.value === newPassword.value,
 )
 
-function handleChangePassword() {
+async function handleChangePassword() {
   passwordError.value = null
-  if (!currentPassword.value.trim()) {
+  if (hasPassword.value && !currentPassword.value.trim()) {
     passwordError.value = 'Enter your current password first.'
     return
   }
@@ -207,10 +483,28 @@ function handleChangePassword() {
     return
   }
 
+  const wasUnset = !hasPassword.value
+
+  if (USE_BACKEND && getAuthToken()) {
+    try {
+      await api.changePassword({
+        currentPassword: hasPassword.value ? currentPassword.value : '',
+        newPassword: newPassword.value,
+      })
+      hasPassword.value = true
+    } catch (err) {
+      passwordError.value =
+        err instanceof ApiError ? err.message : 'Unable to update password.'
+      return
+    }
+  } else {
+    hasPassword.value = true
+  }
+
   currentPassword.value = ''
   newPassword.value = ''
   confirmPassword.value = ''
-  showToast('Password updated successfully')
+  showToast(wasUnset ? 'Account password set successfully' : 'Password updated successfully')
 }
 
 // ==================== 3. VAULT & SPACES CRUD ====================
@@ -336,6 +630,7 @@ function clearLocalPreferences() {
               v-if="draftAvatar"
               :src="draftAvatar"
               :alt="draftName"
+              referrerpolicy="no-referrer"
               class="h-full w-full object-cover"
             />
             <span
@@ -433,9 +728,24 @@ function clearLocalPreferences() {
             <KeyRound class="h-4.5 w-4.5" />
           </span>
           <div>
-            <h2 class="font-display text-base font-extrabold text-slate-950">Change Password</h2>
-            <p class="text-xs text-slate-500">Update your password to keep your synced Vault secure.</p>
+            <h2 class="font-display text-base font-extrabold text-slate-950">
+              {{ hasPassword ? 'Change Password' : 'Set Account Password' }}
+            </h2>
+            <p class="text-xs text-slate-500">
+              {{
+                hasPassword
+                  ? 'Update your password to keep your synced Vault secure.'
+                  : 'You signed in with Google and have not set a password yet. Create one below so you can also sign in with email & password.'
+              }}
+            </p>
           </div>
+        </div>
+
+        <div
+          v-if="!hasPassword"
+          class="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-semibold text-amber-800"
+        >
+          Google Account · No password set yet — no current password is required.
         </div>
 
         <div
@@ -448,6 +758,7 @@ function clearLocalPreferences() {
 
         <form class="mt-6 space-y-6" novalidate @submit.prevent="handleChangePassword">
           <BaseInput
+            v-if="hasPassword"
             id="sec-current-pw"
             v-model="currentPassword"
             label="Current Password"
@@ -558,29 +869,60 @@ function clearLocalPreferences() {
           </span>
         </div>
 
-        <div class="mt-5 flex flex-wrap items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-              <Lock class="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <p class="text-sm font-bold text-slate-900">Require Vault Unlock Animation</p>
-              <p class="text-xs text-slate-500">Play the 3D chest key unlock when returning to your Vault</p>
+        <div class="mt-5">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <span
+                class="flex h-9 w-9 items-center justify-center rounded-xl"
+                :class="vaultLockEnabled ? 'bg-indigo-50 text-brand-indigo' : 'bg-slate-100 text-slate-600'"
+              >
+                <Lock class="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-bold text-slate-900">Vault Lock Password</p>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                    :class="
+                      vaultLockEnabled
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-500'
+                    "
+                  >
+                    {{ vaultLockEnabled ? 'Active' : 'Disabled' }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500">
+                  Protect your Vault with a 4-digit MPIN whenever you open a new session.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <BaseButton
+                v-if="hasVaultLockPassword"
+                variant="secondary"
+                size="sm"
+                @click="showVaultLockForm = true"
+              >
+                Update MPIN
+              </BaseButton>
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="vaultLockEnabled"
+                :disabled="isSavingVaultLock"
+                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 disabled:opacity-60"
+                :class="vaultLockEnabled ? 'bg-brand-indigo' : 'bg-slate-200'"
+                @click="handleToggleVaultLock"
+              >
+                <span
+                  class="pointer-events-none inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white shadow-xs transition-transform duration-200"
+                  :class="vaultLockEnabled ? 'translate-x-5.5' : 'translate-x-0.5'"
+                />
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="localVaultLock"
-            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200"
-            :class="localVaultLock ? 'bg-brand-indigo' : 'bg-slate-200'"
-            @click="localVaultLock = !localVaultLock; showToast(localVaultLock ? 'Vault lock enabled' : 'Vault lock disabled')"
-          >
-            <span
-              class="pointer-events-none inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white shadow-xs transition-transform duration-200"
-              :class="localVaultLock ? 'translate-x-5.5' : 'translate-x-0.5'"
-            />
-          </button>
         </div>
       </section>
     </div>
@@ -636,9 +978,225 @@ function clearLocalPreferences() {
             </div>
           </div>
 
-          <BaseButton variant="secondary" size="sm" @click="toggleOfflineMode">
-            {{ isOfflineMode ? 'Enable Cloud Sync' : 'Pause Cloud Sync' }}
-          </BaseButton>
+          <div class="flex items-center gap-2.5">
+            <span
+              class="text-xs font-bold"
+              :class="isOfflineMode ? 'text-amber-700' : 'text-emerald-700'"
+            >
+              {{ isOfflineMode ? 'OFF' : 'ON' }}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="!isOfflineMode"
+              :aria-label="isOfflineMode ? 'Enable Cloud Sync' : 'Disable Cloud Sync'"
+              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200"
+              :class="!isOfflineMode ? 'bg-emerald-500' : 'bg-slate-200'"
+              @click="toggleOfflineMode"
+            >
+              <span
+                class="pointer-events-none inline-block h-5 w-5 translate-y-0.5 rounded-full bg-white shadow-xs transition-transform duration-200"
+                :class="!isOfflineMode ? 'translate-x-5.5' : 'translate-x-0.5'"
+              />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Connected & Authorized Installed Desktop Apps -->
+      <section class="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-7">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="font-display text-base font-extrabold text-slate-950">
+              Connected &amp; Authorized Desktop Apps
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-500">
+              Authorize installed OS screenshot apps (Windows Snipping Tool, ShareX, Greenshot) to send captures directly to your Vault — even when the browser is closed.
+            </p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-brand-deep">
+            <ShieldCheck class="h-3.5 w-3.5 text-brand-indigo" />
+            Scoped Capture Access
+          </span>
+        </div>
+
+        <div
+          v-if="lastWatcherError"
+          role="alert"
+          class="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-800"
+        >
+          {{ lastWatcherError }}
+        </div>
+
+        <div class="mt-5 divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
+          <!-- Installable Desktop App (PWA) -->
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-indigo-50/35 p-4">
+            <div class="flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-indigo text-white">
+                <Monitor class="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-bold text-slate-900">WhatWasIT? Desktop App (PWA)</p>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                    :class="
+                      isPwaInstalled
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : canInstallPwa
+                          ? 'bg-indigo-100 text-brand-deep'
+                          : 'bg-slate-100 text-slate-600'
+                    "
+                  >
+                    {{ isPwaInstalled ? 'Installed' : canInstallPwa ? 'Ready to Install' : 'Desktop & Mobile' }}
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-slate-500">
+                  Install WhatWasIT? onto your Windows taskbar/desktop as a standalone app with OS Share Target support.
+                </p>
+              </div>
+            </div>
+
+            <BaseButton
+              v-if="!isPwaInstalled"
+              variant="primary"
+              size="sm"
+              sheen
+              @click="handleInstallDesktopPwa"
+            >
+              <Download class="relative h-3.5 w-3.5" />
+              <span class="relative">Install App</span>
+            </BaseButton>
+            <span
+              v-else
+              class="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700"
+            >
+              Installed
+            </span>
+          </div>
+
+          <!-- Installed App 1: Windows Snipping Tool & PrintScreen (OS Companion Bridge) -->
+          <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div class="flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-brand-indigo">
+                <Scissors class="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-bold text-slate-900">Windows Snipping Tool &amp; PrintScreen</p>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                    :class="
+                      authorizedDesktopApps.snippingTool
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-600'
+                    "
+                  >
+                    {{ authorizedDesktopApps.snippingTool ? 'Authorized · OS Bridge' : 'Not Connected' }}
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-slate-500">
+                  Captures <strong class="text-slate-700">Win+Shift+S</strong> &amp; <strong class="text-slate-700">PrtScn</strong> across your entire OS, auto-detects the active app (TikTok, FB, IG, Chrome), and saves directly to your Vault.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <BaseButton variant="secondary" size="sm" @click="copyCompanionCommand">
+                Copy Launch Command
+              </BaseButton>
+              <BaseButton variant="primary" size="sm" sheen @click="downloadCompanionBridgeLauncher">
+                <Download class="relative h-3.5 w-3.5" />
+                <span class="relative">Authorize &amp; Download</span>
+              </BaseButton>
+            </div>
+          </div>
+
+          <!-- Installed App 2: ShareX / Greenshot / Lightshot -->
+          <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div class="flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
+                <FolderSearch class="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-bold text-slate-900">ShareX / Greenshot / Lightshot</p>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                    :class="
+                      authorizedDesktopApps.shareX
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-600'
+                    "
+                  >
+                    {{ authorizedDesktopApps.shareX ? 'Authorized · Capture Only' : 'Ready to Authorize' }}
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-slate-500">
+                  Uses the same authorized Windows Companion Bridge — any snip copied by ShareX, Greenshot, or Lightshot is tagged and stored automatically.
+                </p>
+              </div>
+            </div>
+
+            <BaseButton
+              :variant="authorizedDesktopApps.shareX ? 'secondary' : 'primary'"
+              size="sm"
+              @click="toggleDesktopAppAuth('shareX', 'ShareX / Greenshot')"
+            >
+              {{ authorizedDesktopApps.shareX ? 'Revoke Access' : 'Authorize App' }}
+            </BaseButton>
+          </div>
+
+          <!-- Browser-Level Clipboard & OS Notification Permissions -->
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-50/60 p-4">
+            <div class="flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                <BellRing class="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-bold text-slate-900">Browser Clipboard &amp; OS Notifications</p>
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                    :class="
+                      clipboardWatchEnabled && clipboardPermission === 'granted'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-600'
+                    "
+                  >
+                    {{
+                      clipboardWatchEnabled && clipboardPermission === 'granted'
+                        ? 'Clipboard Active'
+                        : 'Optional · No Script Needed'
+                    }}
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-slate-500">
+                  Lightweight browser-only mode: detects snips when you switch back to WhatWasIT? and triggers native desktop notifications.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <BaseButton
+                v-if="notificationPermission !== 'granted'"
+                variant="secondary"
+                size="sm"
+                :disabled="notificationPermission === 'unsupported'"
+                @click="handleEnableOsNotifications"
+              >
+                Enable OS Alerts
+              </BaseButton>
+              <BaseButton
+                :variant="clipboardWatchEnabled ? 'secondary' : 'primary'"
+                size="sm"
+                :disabled="!isClipboardReadSupported"
+                @click="handleToggleClipboardWatch"
+              >
+                {{ clipboardWatchEnabled ? 'Pause Clipboard' : 'Authorize Clipboard' }}
+              </BaseButton>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -890,6 +1448,126 @@ function clearLocalPreferences() {
 
     <!-- ==================== TAB 5: DATA & STORAGE ==================== -->
     <div v-else class="mt-6 space-y-5 sm:mt-7">
+      <!-- Offline-First Organized Computer Vault Folder -->
+      <section class="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-7">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-display text-base font-extrabold text-slate-950">
+                Local Computer Vault Folder
+              </h2>
+              <span
+                class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
+                :class="
+                  isLocalFolderConnected
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : localFolderNeedsResume
+                      ? 'bg-indigo-50 text-brand-deep'
+                      : 'bg-amber-50 text-amber-700'
+                "
+              >
+                {{
+                  isLocalFolderConnected
+                    ? `Connected · ${localFolderName}`
+                    : localFolderNeedsResume
+                      ? `Linked · ${localFolderName}`
+                      : 'Offline-First · Not Linked'
+                }}
+              </span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">
+              Connect a folder on your computer so every Vault Space (<strong class="text-slate-700">{{ spaces.slice(0, 3).join(', ') }}</strong>...) is automatically mirrored into clean local folders — completely offline even while Cloud Sync is OFF.
+            </p>
+          </div>
+        </div>
+
+        <div
+          v-if="localFolderError"
+          role="alert"
+          class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+        >
+          {{ localFolderError }}
+        </div>
+
+        <!-- Visual Organized Folder Preview -->
+        <div class="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4 font-mono text-[11px] leading-relaxed text-slate-600">
+          <p class="font-bold text-slate-800">
+            📁 {{ localFolderName || 'WhatWasIT-Vault' }}/
+          </p>
+          <p
+            v-for="(sp, idx) in spaces.slice(0, 3)"
+            :key="sp"
+            class="pl-4 text-slate-600"
+          >
+            {{ idx === Math.min(spaces.length, 3) - 1 ? '└──' : '├──' }} 📁 {{ sp }}/ <span class="text-slate-400">(organized images &amp; notes)</span>
+          </p>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p v-if="isLocalFolderConnected" class="text-xs font-medium text-emerald-700">
+            ✓ {{ localFolderFileCount }} organized files saved locally{{ localFolderLastSynced ? ` · Last synced ${localFolderLastSynced}` : '' }}
+          </p>
+          <p v-else-if="localFolderNeedsResume" class="text-xs font-medium text-brand-deep">
+            Folder "{{ localFolderName }}" is remembered — click Resume Access to continue auto-saving after refresh.
+          </p>
+          <p v-else class="text-xs text-slate-500">
+            New captures &amp; edits will auto-save directly into their matching Space folder on your PC.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <template v-if="isLocalFolderConnected">
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                :loading="isSyncingLocalFolder"
+                @click="handleSyncLocalVaultFolderNow"
+              >
+                <RotateCcw class="h-3.5 w-3.5" />
+                <span>{{ isSyncingLocalFolder ? 'Organizing...' : 'Sync Folder Now' }}</span>
+              </BaseButton>
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                @click="handleDisconnectLocalVaultFolder"
+              >
+                Disconnect
+              </BaseButton>
+            </template>
+            <template v-else-if="localFolderNeedsResume">
+              <BaseButton
+                variant="primary"
+                size="sm"
+                sheen
+                :loading="isSyncingLocalFolder"
+                @click="handleResumeLocalVaultFolder"
+              >
+                <FolderSearch class="relative h-3.5 w-3.5" />
+                <span class="relative">Resume Access</span>
+              </BaseButton>
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                @click="handleDisconnectLocalVaultFolder"
+              >
+                Unlink
+              </BaseButton>
+            </template>
+            <BaseButton
+              v-else
+              variant="primary"
+              size="sm"
+              sheen
+              :disabled="!isLocalFolderSupported"
+              :loading="isSyncingLocalFolder"
+              @click="handleConnectLocalVaultFolder"
+            >
+              <FolderSearch class="relative h-3.5 w-3.5" />
+              <span class="relative">{{ isSyncingLocalFolder ? 'Organizing...' : 'Connect Computer Folder' }}</span>
+            </BaseButton>
+          </div>
+        </div>
+      </section>
+
       <section
         data-tour="settings-data"
         class="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-7"
@@ -940,14 +1618,120 @@ function clearLocalPreferences() {
       </section>
     </div>
 
-    <!-- Transient Save Toast -->
-    <div
-      v-if="toastMessage"
-      role="status"
-      class="fixed right-5 bottom-5 z-50 inline-flex items-center gap-2 rounded-2xl border border-indigo-200/80 bg-white/95 px-4 py-2.5 text-xs font-bold text-brand-deep shadow-lg backdrop-blur-md"
-    >
-      <CheckCircle2 class="h-4 w-4 text-emerald-500" />
-      <span>{{ toastMessage }}</span>
-    </div>
+    <!-- Vault MPIN Create / Update Modal -->
+    <Teleport to="body">
+      <div
+        v-if="showVaultLockForm"
+        class="fixed inset-0 z-[95] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vault-mpin-modal-title"
+      >
+        <div
+          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+          @click="closeVaultLockForm"
+        />
+
+        <div class="relative z-10 w-full max-w-[440px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(15,23,42,0.45)]">
+          <div aria-hidden="true" class="mx-auto mt-3.5 h-1 w-12 rounded-full bg-slate-200/90" />
+
+          <button
+            type="button"
+            aria-label="Close Vault MPIN dialog"
+            class="absolute top-4 right-4 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            @click="closeVaultLockForm"
+          >
+            <X class="h-4 w-4" />
+          </button>
+
+          <div class="p-6 sm:p-7">
+            <div class="flex items-center gap-3">
+              <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-sm">
+                <Lock class="h-5 w-5" />
+              </span>
+              <div>
+                <h2 id="vault-mpin-modal-title" class="font-display text-lg font-extrabold text-slate-950">
+                  {{ hasVaultLockPassword ? 'Update Vault MPIN' : 'Set Vault MPIN' }}
+                </h2>
+                <p class="text-xs text-slate-500">
+                  {{
+                    hasVaultLockPassword
+                      ? 'Verify your current 4-digit MPIN before setting a new one.'
+                      : 'Create and confirm a 4-digit MPIN to lock your Vault.'
+                  }}
+                </p>
+              </div>
+            </div>
+
+            <div
+              v-if="vaultLockError"
+              role="alert"
+              class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+            >
+              {{ vaultLockError }}
+            </div>
+
+            <form class="mt-6 space-y-5" @submit.prevent="handleSaveVaultLockPassword">
+              <BaseInput
+                v-if="hasVaultLockPassword"
+                id="sec-vault-lock-current"
+                v-model="currentVaultLockDraft"
+                label="Current 4-Digit Vault MPIN"
+                type="password"
+                digits-only
+                :maxlength="4"
+                autocomplete="off"
+                :icon="Lock"
+                required
+              />
+
+              <BaseInput
+                id="sec-vault-lock-pw"
+                v-model="vaultLockDraft"
+                :label="hasVaultLockPassword ? 'New 4-Digit Vault MPIN' : 'Create 4-Digit Vault MPIN'"
+                type="password"
+                digits-only
+                :maxlength="4"
+                autocomplete="off"
+                :icon="KeyRound"
+                required
+              />
+
+              <div>
+                <BaseInput
+                  id="sec-vault-lock-confirm"
+                  v-model="confirmVaultLockDraft"
+                  :label="hasVaultLockPassword ? 'Confirm New Vault MPIN' : 'Confirm 4-Digit Vault MPIN'"
+                  type="password"
+                  digits-only
+                  :maxlength="4"
+                  autocomplete="off"
+                  :icon="KeyRound"
+                  :error="vaultLockConfirmError"
+                  required
+                />
+                <p
+                  v-if="vaultLockMatches"
+                  class="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-600"
+                >
+                  <Check class="h-3.5 w-3.5" />
+                  <span>Vault MPIN matches</span>
+                </p>
+              </div>
+
+              <div class="flex items-center justify-end gap-2.5 pt-2">
+                <BaseButton variant="secondary" size="md" @click="closeVaultLockForm">
+                  Cancel
+                </BaseButton>
+                <BaseButton type="submit" variant="primary" size="md" sheen :loading="isSavingVaultLock">
+                  <ShieldCheck class="relative h-4 w-4" />
+                  <span class="relative">{{ hasVaultLockPassword ? 'Update MPIN' : 'Confirm & Enable' }}</span>
+                </BaseButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
