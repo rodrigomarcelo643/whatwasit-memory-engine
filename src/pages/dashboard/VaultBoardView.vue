@@ -29,6 +29,8 @@ const {
   filterMemories,
   updateMemory,
   deleteMemory,
+  renameSpace,
+  deleteSpace,
   openCaptureModal,
   openAddSpaceModal,
 } = useVaultStore()
@@ -39,6 +41,39 @@ const spaceFilter = ref('')
 const inspectedMemory = ref<DemoMemory | null>(null)
 const editingMemory = ref<DemoMemory | null>(null)
 const deletingMemory = ref<DemoMemory | null>(null)
+
+// Vault Space CRUD Modals
+const renamingSpace = ref<string | null>(null)
+const renameSpaceDraft = ref('')
+const deletingSpace = ref<string | null>(null)
+
+function openRenameSpace(spaceName: string) {
+  renamingSpace.value = spaceName
+  renameSpaceDraft.value = spaceName
+}
+
+function confirmRenameSpaceModal() {
+  if (!renamingSpace.value) return
+  const oldName = renamingSpace.value
+  const nextName = renameSpaceDraft.value.trim()
+  if (nextName && nextName.toLowerCase() !== oldName.toLowerCase()) {
+    renameSpace(oldName, nextName)
+    if (spaceFilter.value.toLowerCase() === oldName.toLowerCase()) {
+      spaceFilter.value = nextName
+    }
+  }
+  renamingSpace.value = null
+}
+
+function confirmDeleteSpaceModal() {
+  if (!deletingSpace.value) return
+  const target = deletingSpace.value
+  deleteSpace(target)
+  if (spaceFilter.value.toLowerCase() === target.toLowerCase()) {
+    spaceFilter.value = ''
+  }
+  deletingSpace.value = null
+}
 
 // Drag & Drop state for moving memories between Vault Spaces
 const draggingMemoryId = ref<string | null>(null)
@@ -298,7 +333,7 @@ function confirmDelete() {
                 <span class="h-2 w-2 rounded-full" :class="lane.accent.dot" />
                 {{ lane.spaceName }}
               </span>
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1">
                 <button
                   type="button"
                   :title="`Compile #${lane.spaceName} as Book`"
@@ -308,7 +343,26 @@ function confirmDelete() {
                 >
                   <BookOpen class="h-3 w-3" />
                 </button>
-                <span class="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-2xs">
+                <button
+                  type="button"
+                  :title="`Rename #${lane.spaceName}`"
+                  :aria-label="`Rename ${lane.spaceName}`"
+                  class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white/85 text-slate-600 shadow-2xs transition-colors hover:bg-indigo-600 hover:text-white"
+                  @click="openRenameSpace(lane.spaceName)"
+                >
+                  <Pencil class="h-3 w-3" />
+                </button>
+                <button
+                  v-if="spaces.length > 1"
+                  type="button"
+                  :title="`Delete #${lane.spaceName}`"
+                  :aria-label="`Delete ${lane.spaceName}`"
+                  class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white/85 text-slate-600 shadow-2xs transition-colors hover:bg-rose-600 hover:text-white"
+                  @click="deletingSpace = lane.spaceName"
+                >
+                  <Trash2 class="h-3 w-3" />
+                </button>
+                <span class="ml-0.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-2xs">
                   {{ lane.items.length }}
                 </span>
               </div>
@@ -645,8 +699,77 @@ function confirmDelete() {
       @save="handleSaveEdit"
     />
 
-    <!-- Delete Confirmation Modal -->
+    <!-- Vault Space & Memory CRUD Modals -->
     <Teleport to="body">
+      <div
+        v-if="renamingSpace"
+        class="fixed inset-0 z-[95] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+          @click="renamingSpace = null"
+        />
+        <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
+          <h2 class="font-display text-lg font-extrabold text-slate-950">Rename Vault Space</h2>
+          <p class="mt-1 text-xs text-slate-500">
+            All memories in <strong>#{{ renamingSpace }}</strong> will move under the new name.
+          </p>
+          <form class="mt-4 space-y-4" @submit.prevent="confirmRenameSpaceModal">
+            <input
+              v-model="renameSpaceDraft"
+              type="text"
+              required
+              maxlength="80"
+              placeholder="New space name..."
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-brand-indigo focus:outline-none focus:ring-2 focus:ring-brand-indigo/15"
+            />
+            <div class="flex justify-end gap-2">
+              <BaseButton variant="secondary" size="sm" @click="renamingSpace = null">
+                Cancel
+              </BaseButton>
+              <BaseButton type="submit" variant="primary" size="sm" :disabled="!renameSpaceDraft.trim()">
+                Save Name
+              </BaseButton>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div
+        v-if="deletingSpace"
+        class="fixed inset-0 z-[95] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+          @click="deletingSpace = null"
+        />
+        <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
+          <h2 class="font-display text-lg font-extrabold text-slate-950">Delete #{{ deletingSpace }}?</h2>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+            This removes the <strong>#{{ deletingSpace }}</strong> Vault Space. Any memories inside it will be safely moved to another space so nothing is lost.
+          </p>
+          <div class="mt-6 flex justify-end gap-2">
+            <BaseButton variant="secondary" size="sm" @click="deletingSpace = null">
+              Cancel
+            </BaseButton>
+            <BaseButton
+              variant="primary"
+              size="sm"
+              class="!bg-rose-600 !bg-none hover:!bg-rose-700"
+              @click="confirmDeleteSpaceModal"
+            >
+              Delete Vault
+            </BaseButton>
+          </div>
+        </div>
+      </div>
+
       <div
         v-if="deletingMemory"
         class="fixed inset-0 z-[94] flex items-center justify-center p-4"
