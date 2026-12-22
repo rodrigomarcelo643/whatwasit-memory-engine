@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   BellRing,
   Camera,
@@ -47,6 +47,7 @@ import { api, API_BASE_URL, ApiError, getAuthToken, USE_BACKEND } from '@/servic
 const {
   userName,
   userEmail,
+  isGuestMode,
   hasPassword,
   vaultLockEnabled,
   hasVaultLockPassword,
@@ -66,6 +67,7 @@ const {
   updateProfile,
   upgradePlan,
   saveVaultLockSetting,
+  openCloudAuthModal,
   addSpace,
   renameSpace,
   deleteSpace,
@@ -232,11 +234,19 @@ async function handleEnableOsNotifications() {
 }
 
 const VALID_TABS = ['profile', 'security', 'vault', 'billing', 'data']
+const ACCOUNT_REQUIRED_TABS = new Set(['profile', 'security', 'billing'])
 const route = useRoute()
+const router = useRouter()
 const activeTab = ref<string>(
   typeof route.query.tab === 'string' && VALID_TABS.includes(route.query.tab)
     ? route.query.tab
-    : 'profile',
+    : isGuestMode.value
+      ? 'vault'
+      : 'profile',
+)
+
+const isCurrentTabLockedForGuest = computed(
+  () => isGuestMode.value && ACCOUNT_REQUIRED_TABS.has(activeTab.value),
 )
 
 watch(
@@ -609,9 +619,37 @@ function clearLocalPreferences() {
       </div>
     </div>
 
+    <!-- ==================== GUEST SIGN-IN REQUIRED GATE (Profile / Security / Plan & Cloud) ==================== -->
+    <section
+      v-if="isCurrentTabLockedForGuest"
+      class="mt-6 rounded-3xl border border-slate-200/90 bg-white p-8 text-center shadow-2xs sm:mt-7 sm:p-12"
+    >
+      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-brand-indigo ring-1 ring-indigo-200/80">
+        <Lock class="h-7 w-7" />
+      </div>
+      <h2 class="font-display mt-4 text-xl font-extrabold text-slate-950">
+        Sign In Required
+      </h2>
+      <p class="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
+        You're currently using <strong class="text-slate-700">Offline Guest Mode</strong>. Sign in or create a verified account to manage your Profile, Security &amp; Vault MPIN, and Cloud Plan.
+      </p>
+      <p class="mt-2 text-[11px] font-medium text-slate-400">
+        Local setup options in <strong>Vault &amp; Spaces</strong> and <strong>Data &amp; Storage</strong> remain fully available offline.
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <BaseButton variant="primary" size="md" sheen @click="openCloudAuthModal">
+          <UserRound class="relative h-4 w-4" />
+          <span class="relative">Sign In</span>
+        </BaseButton>
+        <BaseButton variant="secondary" size="md" @click="router.push('/signup')">
+          <span>Create Account</span>
+        </BaseButton>
+      </div>
+    </section>
+
     <!-- ==================== TAB 1: PROFILE CRUD ==================== -->
     <section
-      v-if="activeTab === 'profile'"
+      v-else-if="activeTab === 'profile'"
       data-tour="settings-profile"
       class="mt-6 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:mt-7 sm:p-7"
     >

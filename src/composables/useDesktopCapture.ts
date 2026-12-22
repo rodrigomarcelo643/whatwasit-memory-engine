@@ -95,6 +95,7 @@ let folderPollTimer: ReturnType<typeof setInterval> | null = null
 let knownFolderFiles = new Set<string>()
 let lastClipboardFingerprint = ''
 let listenersAttached = false
+let electronCleanups: Array<() => void> = []
 
 function hydrateClipboardPreference() {
   try {
@@ -427,6 +428,38 @@ export function useDesktopCapture() {
     window.addEventListener('paste', handleGlobalPaste)
     window.addEventListener('keyup', handlePrintScreenKey)
     void queryClipboardPermissionState()
+
+    // Native Electron Desktop App IPC bridge (works even when app is in System Tray)
+    const bridge = window.whatwasitElectron
+    if (bridge?.isElectron) {
+      electronCleanups.push(
+        bridge.onScreenshotCaptured((payload) => {
+          if (isFingerprintHandled(payload.fingerprint)) return
+          pendingDetectedCapture.value = {
+            id: `electron-${Date.now()}`,
+            fingerprint: payload.fingerprint,
+            dataUrl: payload.dataUrl,
+            fileName: payload.fileName,
+            source: 'Snipping Tool (Desktop)',
+            detectedAt: 'Just now',
+            sizeKb: payload.sizeKb,
+          }
+        }),
+        bridge.onOpenCapturedModal((payload) => {
+          rememberHandledFingerprint(payload.fingerprint)
+          queuedCaptureForModal.value = {
+            dataUrl: payload.dataUrl,
+            source: 'Snipping Tool (Desktop)',
+            suggestedTitle: payload.fileName.replace(/\.(png|jpe?g|webp)$/i, ''),
+          }
+          pendingDetectedCapture.value = null
+          useVaultStore().openCaptureModal()
+        }),
+        bridge.onOpenQuickCapture(() => {
+          useVaultStore().openCaptureModal()
+        }),
+      )
+    }
   }
 
   function stopDesktopListeners() {
@@ -436,6 +469,8 @@ export function useDesktopCapture() {
     document.removeEventListener('visibilitychange', handleWindowFocus)
     window.removeEventListener('paste', handleGlobalPaste)
     window.removeEventListener('keyup', handlePrintScreenKey)
+    electronCleanups.forEach((fn) => fn())
+    electronCleanups = []
   }
 
   async function enableClipboardWatch(): Promise<boolean> {

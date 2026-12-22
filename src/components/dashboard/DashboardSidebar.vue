@@ -332,7 +332,19 @@ function go(path: string) {
           </button>
         </div>
 
-        <div class="space-y-0.5">
+        <!-- Show prominent Add Vault button ONLY when there are no Vault Spaces yet -->
+        <div v-if="props.spaces.length === 0" class="px-1">
+          <button
+            type="button"
+            class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand-indigo/45 bg-indigo-50/50 px-3 py-2 text-xs font-bold text-brand-deep transition-all hover:border-brand-indigo hover:bg-indigo-50"
+            @click="emit('add-space')"
+          >
+            <Plus class="h-3.5 w-3.5 text-brand-indigo" />
+            <span>Add Vault</span>
+          </button>
+        </div>
+
+        <div v-else class="space-y-0.5">
           <button
             v-for="space in visibleSpaces"
             :key="space"

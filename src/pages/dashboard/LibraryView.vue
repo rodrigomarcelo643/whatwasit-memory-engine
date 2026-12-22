@@ -426,8 +426,8 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- Compact Single-Row Vault Spaces Strip (scales cleanly even with 50+ vaults) -->
-    <div class="mt-5 flex items-center gap-2 overflow-x-auto pb-1">
+    <!-- Compact Single-Row Vault Spaces Strip (shown once at least 1 Vault Space exists) -->
+    <div v-if="spaces.length > 0" class="mt-5 flex items-center gap-2 overflow-x-auto pb-1">
       <button
         type="button"
         class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all"

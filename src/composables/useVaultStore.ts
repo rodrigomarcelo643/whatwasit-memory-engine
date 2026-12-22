@@ -302,7 +302,7 @@ function hydrateFromOnboarding() {
       if (parsed.userAvatar !== undefined) userAvatar.value = parsed.userAvatar
       if (parsed.primaryDevice) primaryDevice.value = parsed.primaryDevice
       if (parsed.resurfacingFrequency) resurfacingFrequency.value = parsed.resurfacingFrequency
-      if (Array.isArray(parsed.spaces) && parsed.spaces.length > 0) spaces.value = parsed.spaces
+      if (Array.isArray(parsed.spaces)) spaces.value = parsed.spaces
       if (Array.isArray(parsed.collections)) collectionsState.value = parsed.collections
       if (Array.isArray(parsed.manualConnections)) manualConnections.value = parsed.manualConnections
     }
@@ -455,6 +455,11 @@ export function useVaultStore() {
       userName.value = displayName
       userEmail.value = 'guest@local.device'
       userBio.value = 'Offline-first Guest Vault — all memories stay on this device.'
+      spaces.value = []
+      memories.value = []
+      collectionsState.value = []
+      manualConnections.value = []
+      reminders.value = []
     }
     try {
       localStorage.setItem(GUEST_MODE_KEY, '1')

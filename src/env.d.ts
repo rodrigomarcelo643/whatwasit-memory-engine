@@ -13,3 +13,22 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+interface ElectronScreenshotPayload {
+  fingerprint: string
+  dataUrl: string
+  fileName: string
+  source: string
+  sizeKb: number
+}
+
+interface Window {
+  whatwasitElectron?: {
+    isElectron: boolean
+    platform: string
+    onScreenshotCaptured: (cb: (payload: ElectronScreenshotPayload) => void) => () => void
+    onOpenCapturedModal: (cb: (payload: ElectronScreenshotPayload) => void) => () => void
+    onOpenQuickCapture: (cb: () => void) => () => void
+    setAutoWatch: (enabled: boolean) => Promise<boolean>
+  }
+}

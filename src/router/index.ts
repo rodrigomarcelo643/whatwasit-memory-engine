@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import LandingPage from '@/pages/LandingPage.vue'
 import SignUpPage from '@/pages/SignUpPage.vue'
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage.vue'
@@ -14,8 +14,12 @@ import VaultBookView from '@/pages/dashboard/VaultBookView.vue'
 import { isGuestModeActive } from '@/composables/useVaultStore'
 import { api, getAuthToken, setAuthToken, USE_BACKEND } from '@/services/api'
 
+const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:'
+
 const router = createRouter({
-  history: createWebHistory(import.meta.env.VITE_BASE_URL),
+  history: isFileProtocol
+    ? createWebHashHistory()
+    : createWebHistory(import.meta.env.VITE_BASE_URL),
   routes: [
     {
       path: '/',
