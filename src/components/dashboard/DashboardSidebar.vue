@@ -52,7 +52,8 @@ const emit = defineEmits<{
 
 const route = useRoute()
 const router = useRouter()
-const { currentPlan, cloudUsedMb, cloudUsagePercent } = useVaultStore()
+const { currentPlan, cloudUsedLabel, cloudUsagePercent, syncedMemoriesCount, userAvatar } =
+  useVaultStore()
 
 const showAllSpaces = ref(false)
 const MAX_VISIBLE_SPACES = 4
@@ -386,11 +387,11 @@ function go(path: string) {
           role="tooltip"
           class="pointer-events-none absolute left-full z-50 ml-3.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
         >
-          {{ currentPlan.name }} · {{ cloudUsedMb }} MB / {{ currentPlan.quotaLabel }}
+          {{ currentPlan.name }} · {{ isOfflineMode ? 'Not Synced' : 'Synced' }} · {{ cloudUsedLabel }} / {{ currentPlan.quotaLabel }}
         </span>
       </button>
 
-      <!-- Expanded Plan + Cloud Quota Bar + Upgrade CTA -->
+      <!-- Expanded Plan + Cloud Quota Bar + Live Sync Indicator -->
       <div
         v-else
         class="rounded-2xl border border-indigo-100/90 bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/50 p-3"
@@ -413,13 +414,34 @@ function go(path: string) {
         </div>
 
         <div class="mt-2.5">
-          <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500">
-            <span>Cloud Sync</span>
-            <span class="text-slate-700">{{ cloudUsedMb }} MB / {{ currentPlan.quotaLabel }}</span>
+          <div class="flex items-center justify-between gap-1 text-[10px] font-semibold">
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-colors"
+              :class="
+                isOfflineMode
+                  ? 'bg-amber-50 text-amber-700 hover:bg-amber-100/80'
+                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80'
+              "
+              :title="isOfflineMode ? 'Click to enable Cloud Sync' : 'Cloud Sync is active'"
+              @click="emit('toggle-offline')"
+            >
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="isOfflineMode ? 'bg-amber-500' : 'animate-pulse bg-emerald-500'"
+              />
+              <span>{{ isOfflineMode ? 'Local Only' : `Synced (${syncedMemoriesCount})` }}</span>
+            </button>
+            <span class="font-bold text-slate-700">{{ cloudUsedLabel }} / {{ currentPlan.quotaLabel }}</span>
           </div>
-          <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+          <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
             <div
-              class="h-full rounded-full bg-gradient-to-r from-brand-deep via-brand-azure to-brand-purple transition-all duration-300"
+              class="h-full rounded-full transition-all duration-300"
+              :class="
+                isOfflineMode
+                  ? 'bg-amber-400'
+                  : 'bg-gradient-to-r from-brand-deep via-brand-azure to-brand-purple'
+              "
               :style="{ width: `${cloudUsagePercent}%` }"
             />
           </div>
@@ -514,9 +536,16 @@ function go(path: string) {
           @click="isAccountMenuOpen = !isAccountMenuOpen"
         >
           <span
-            class="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-deep to-brand-purple font-display text-xs font-extrabold text-white shadow-2xs"
+            class="flex h-8.5 w-8.5 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-brand-deep to-brand-purple font-display text-xs font-extrabold text-white shadow-2xs"
           >
-            {{ userInitial }}
+            <img
+              v-if="userAvatar"
+              :src="userAvatar"
+              :alt="userName"
+              referrerpolicy="no-referrer"
+              class="h-full w-full object-cover"
+            />
+            <span v-else>{{ userInitial }}</span>
           </span>
           <div v-if="!isCompact" class="min-w-0 flex-1 text-left leading-tight">
             <p class="truncate text-xs font-bold text-slate-900">{{ userName }}</p>
