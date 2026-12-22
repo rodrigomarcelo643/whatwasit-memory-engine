@@ -1,0 +1,2 @@
+# Block all direct HTTP access to rate-limit buckets and cache files
+Require all denied
