@@ -1,11 +1,18 @@
 import { computed, ref } from 'vue'
 import type { MemoryDetailKind } from '@/utils/memoryDetails'
-import fitnessImg from '@/assets/samples/capture-fitness.jpg'
+import { loadOfflineMemories, saveOfflineMemories } from '@/utils/localMemoryDb'
+import { useLocalVaultFolder } from '@/composables/useLocalVaultFolder'
+import { useToast } from '@/composables/useToast'
+import {
+  api,
+  getAuthToken,
+  resolveMediaUrl,
+  setAuthToken,
+  USE_BACKEND,
+  type ApiMemory,
+  type ApiUser,
+} from '@/services/api'
 import keyboardImg from '@/assets/samples/capture-keyboard.jpg'
-import ojtImg from '@/assets/samples/capture-ojt.jpg'
-import ramenImg from '@/assets/samples/capture-ramen.jpg'
-import sneakersImg from '@/assets/samples/capture-sneakers.jpg'
-import tutorialImg from '@/assets/samples/capture-tutorial.jpg'
 
 export interface DemoMemory {
   id: string
@@ -22,6 +29,8 @@ export interface DemoMemory {
   notes: string
   tags: string[]
   image?: string
+  fileSizeBytes?: number
+  isSynced?: boolean
 }
 
 export type TimeRangeFilter = 'all' | 'today' | 'week' | 'month'
@@ -103,12 +112,54 @@ export interface DemoConnection {
   createdAt: string
 }
 
-const DAY_MS = 86_400_000
-const now = Date.now()
+export interface PendingGoogleSignup {
+  email: string
+  displayName: string
+  avatar: string | null
+  googleSub: string
+  accessToken?: string
+  credential?: string
+}
+
+const GUEST_MODE_KEY = 'whatwasit_guest_mode'
+const LOCAL_STATE_KEY = 'whatwasit_local_guest_state_v1'
+const LEGACY_DEMO_MEMORY_IDS = new Set([
+  'mem-ojt',
+  'mem-fit',
+  'mem-1',
+  'mem-2',
+  'mem-3',
+  'mem-4',
+  'mem-5',
+  'mem-6',
+  'mem-7',
+])
+
+export function isGuestModeActive(): boolean {
+  try {
+    return localStorage.getItem(GUEST_MODE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 const initialized = ref(false)
+const backendHydrated = ref(false)
+const backendConnected = ref(false)
+const isGuestMode = ref(isGuestModeActive())
+const isAuthenticated = ref(Boolean(getAuthToken()) || isGuestMode.value)
+const isCloudAuthModalOpen = ref(false)
+const isSyncConfirmModalOpen = ref(false)
+const pendingGoogleSignup = ref<PendingGoogleSignup | null>(null)
+const serverCloudUsedBytes = ref<number | null>(null)
+const serverCloudUsedMb = ref<number | null>(null)
+const spaceIdByName = ref<Record<string, number>>({})
+
 const userName = ref('Demo User')
 const userEmail = ref('demo@whatwasit.app')
+const hasPassword = ref(true)
+const vaultLockEnabled = ref(false)
+const hasVaultLockPassword = ref(false)
 const userBio = ref('Capturing everyday finds, OJT logs, and ideas offline.')
 const userAvatar = ref<string | null>(null)
 const primaryDevice = ref('Android')
@@ -132,236 +183,133 @@ const spaces = ref<string[]>([
   'Personal',
 ])
 
-const memories = ref<DemoMemory[]>([
-  {
-    id: 'mem-ojt',
-    title: 'OJT Hours Log — Week 4 DTR',
-    category: 'OJT Tracker',
-    source: 'Camera Photo',
-    savedAgo: 'Today',
-    savedDaysAgo: 0,
-    createdAtMs: now - 3_600_000,
-    price: '8 hrs',
-    detailKind: 'duration',
-    location: 'Frontend Dev Team',
-    ocrText: 'Daily Time Record OJT Hours Log 8:00 AM - 5:00 PM Total 144/486 hrs',
-    notes: 'Completed dashboard skeleton & modal refactor. Supervisor signed Week 4 sheet.',
-    tags: ['ojt', 'hours', 'dtr'],
-    image: ojtImg,
-  },
-  {
-    id: 'mem-fit',
-    title: 'Morning 5.2 km Tempo Run',
-    category: 'Fitness',
-    source: 'Watch Photo',
-    savedAgo: '1d ago',
-    savedDaysAgo: 1,
-    createdAtMs: now - 1 * DAY_MS,
-    price: '5.2 km',
-    detailKind: 'metric',
-    location: 'BGC Greenway',
-    ocrText: '5.2 km 26:18 avg pace 5:03/km',
-    notes: 'New personal best pace on morning loop before work.',
-    tags: ['fitness', 'running', 'pr'],
-    image: fitnessImg,
-  },
-  {
-    id: 'mem-4',
-    title: 'New Balance 9060 Sea Salt',
-    category: 'Shopping',
-    source: 'Store Photo',
-    savedAgo: '2d ago',
-    savedDaysAgo: 2,
-    createdAtMs: now - 2 * DAY_MS,
-    price: '₱8,495',
-    detailKind: 'price',
-    location: 'BGC Flagship',
-    ocrText: 'New Balance 9060 Sea Salt US 9.5',
-    notes: 'Super comfy colorway spotted on shelf.',
-    tags: ['sneakers', 'shoes', 'wishlist'],
-    image: sneakersImg,
-  },
-  {
-    id: 'mem-1',
-    title: 'Keychron Q1 Pro Matte Black',
-    category: 'Shopping',
-    source: 'TikTok Screenshot',
-    savedAgo: '6d ago',
-    savedDaysAgo: 6,
-    createdAtMs: now - 6 * DAY_MS,
-    price: '₱11,490',
-    detailKind: 'price',
-    ocrText: 'Wireless QMK/VIA Aluminum Mechanical Keyboard Hot-swappable',
-    notes: 'Saw this in a minimalist desk tour. Wait for payday sale.',
-    tags: ['keyboard', 'desk', 'wishlist'],
-    image: keyboardImg,
-  },
-  {
-    id: 'mem-2',
-    title: 'Ramen Nagi — Westgate',
-    category: 'Food',
-    source: 'Camera Photo',
-    savedAgo: '12d ago',
-    savedDaysAgo: 12,
-    createdAtMs: now - 12 * DAY_MS,
-    location: 'Westgate Alabang',
-    ocrText: 'Black King Tonkotsu Ramen Chashu Menu',
-    notes: 'Alex recommended the Black King broth. Go before 7 PM.',
-    tags: ['ramen', 'friends', 'dinner'],
-    image: ramenImg,
-  },
-  {
-    id: 'mem-3',
-    title: 'React Native Reanimated Guide',
-    category: 'Learning',
-    source: 'Tutorial Screenshot',
-    savedAgo: '3w ago',
-    savedDaysAgo: 21,
-    createdAtMs: now - 21 * DAY_MS,
-    price: '45 mins',
-    detailKind: 'duration',
-    ocrText: 'useSharedValue withSpring layout animations App.tsx',
-    notes: 'Great reference for smooth mobile sheet gestures.',
-    tags: ['react-native', 'code', 'tutorial'],
-    image: tutorialImg,
-  },
-  {
-    id: 'mem-5',
-    title: 'Minimalist Monitor Light Bar',
-    category: 'Shopping',
-    source: 'Website Link',
-    savedAgo: '24d ago',
-    savedDaysAgo: 24,
-    createdAtMs: now - 24 * DAY_MS,
-    price: '₱2,150',
-    detailKind: 'price',
-    ocrText: 'Asymmetric Desk Lamp USB-C Dimmer',
-    notes: 'Pairs well with the Keychron desk setup.',
-    tags: ['desk', 'lighting'],
-    image: keyboardImg,
-  },
-  {
-    id: 'mem-6',
-    title: 'Weekend Kyoto Cafe List',
-    category: 'Places',
-    source: 'Saved Note',
-    savedAgo: '26d ago',
-    savedDaysAgo: 26,
-    createdAtMs: now - 26 * DAY_MS,
-    location: 'Kyoto · Arashiyama',
-    ocrText: 'Arabica Coffee · Matcha House',
-    notes: 'Save for next Japan trip itinerary.',
-    tags: ['travel', 'coffee'],
-    image: ramenImg,
-  },
-  {
-    id: 'mem-7',
-    title: 'Offline SQLite FTS5 Cheat Sheet',
-    category: 'Learning',
-    source: 'Tutorial Screenshot',
-    savedAgo: '29d ago',
-    savedDaysAgo: 29,
-    createdAtMs: now - 29 * DAY_MS,
-    price: '1.5 hrs',
-    detailKind: 'duration',
-    ocrText: 'CREATE VIRTUAL TABLE memories_fts USING fts5',
-    notes: 'Useful for instant offline keyword search.',
-    tags: ['sqlite', 'offline', 'code'],
-    image: tutorialImg,
-  },
-])
+const memories = ref<DemoMemory[]>([])
 
-const reminders = ref<DemoReminder[]>([
-  {
-    id: 'r1',
-    prompt: 'You saved Keychron Q1 Pro Matte Black 6 days ago.',
-    meta: 'Shopping · ₱11,490',
-    kind: 'memory',
-    memoryId: 'mem-1',
-    targetRoute: '/dashboard',
-    dismissed: false,
-    snoozed: false,
-  },
-  {
-    id: 'r2',
-    prompt: 'You have an unfinished collection called Weekend Plans.',
-    meta: 'Collection · 2 memories',
-    kind: 'collection',
-    memoryId: 'mem-4',
-    targetRoute: '/dashboard/collections',
-    dismissed: false,
-    snoozed: false,
-  },
-  {
-    id: 'r3',
-    prompt: '2 items linked to your Desk & Gear Research thread.',
-    meta: 'Connections · Shared #desk',
-    kind: 'connection',
-    memoryId: 'mem-5',
-    targetRoute: '/dashboard/connections',
-    dismissed: false,
-    snoozed: false,
-  },
-  {
-    id: 'r4',
-    prompt: 'You haven’t revisited Weekend Kyoto Cafe List in 26 days.',
-    meta: 'Places · Kyoto · Arashiyama',
-    kind: 'memory',
-    memoryId: 'mem-6',
-    targetRoute: '/dashboard',
-    dismissed: false,
-    snoozed: false,
-  },
-])
+const reminders = ref<DemoReminder[]>([])
 
-const collectionsState = ref<DemoCollection[]>([
-  {
-    id: 'col-buy',
-    name: 'Things I Want to Buy',
-    description: 'Desk gear, sneakers, and store finds to track prices.',
-    isSuggested: false,
-    memoryIds: ['mem-4', 'mem-1', 'mem-5'],
-    createdAt: '2w ago',
-  },
-  {
-    id: 'col-places',
-    name: 'Places & Food Spots',
-    description: 'Friend recommendations and cafes to visit.',
-    isSuggested: false,
-    memoryIds: ['mem-2', 'mem-6'],
-    createdAt: '1w ago',
-  },
-  {
-    id: 'col-learning',
-    name: 'Learning Resources',
-    description: 'Auto-grouped coding guides and offline cheat sheets.',
-    isSuggested: true,
-    memoryIds: ['mem-3', 'mem-7'],
-    createdAt: '5d ago',
-  },
-  {
-    id: 'col-weekend',
-    name: 'Weekend Plans',
-    description: 'Unfinished spots and shopping stops for the weekend.',
-    isSuggested: true,
-    memoryIds: ['mem-4', 'mem-2'],
-    createdAt: '3d ago',
-  },
-])
+const collectionsState = ref<DemoCollection[]>([])
 
-const manualConnections = ref<DemoConnection[]>([
-  {
-    id: 'conn-weekend-trip',
-    title: 'Weekend Outing Plan',
-    reason: 'Same itinerary',
-    memoryIds: ['mem-2', 'mem-4'],
-    createdAt: '2d ago',
-  },
-])
+const manualConnections = ref<DemoConnection[]>([])
+
+function canCallBackend(): boolean {
+  return USE_BACKEND && Boolean(getAuthToken())
+}
+
+function estimateImageBytes(src?: string | null): number {
+  if (!src) return 0
+  if (src.startsWith('data:image/')) {
+    const commaIdx = src.indexOf(',')
+    if (commaIdx !== -1) {
+      const b64Len = src.length - commaIdx - 1
+      return Math.max(0, Math.floor((b64Len * 3) / 4))
+    }
+  }
+  return 0
+}
+
+function formatCloudBytes(bytes: number): string {
+  if (bytes <= 0) return '0 MB'
+  const mb = bytes / (1024 * 1024)
+  if (mb < 1) {
+    const kb = Math.max(1, Math.round(bytes / 1024))
+    return `${kb} KB`
+  }
+  if (mb < 100) return `${mb.toFixed(2)} MB`
+  return `${Math.round(mb)} MB`
+}
+
+function mapApiMemory(m: ApiMemory): DemoMemory {
+  return {
+    id: String(m.id),
+    title: m.title,
+    category: m.category,
+    source: m.source || 'Quick Capture',
+    savedAgo: m.savedAgo || 'Just now',
+    savedDaysAgo: m.savedDaysAgo ?? 0,
+    createdAtMs: m.createdAtMs || Date.now(),
+    price: m.price || undefined,
+    detailKind: m.detailKind || undefined,
+    location: m.location || undefined,
+    ocrText: m.ocrText || '',
+    notes: m.notes || '',
+    tags: Array.isArray(m.tags) ? m.tags : [],
+    image: resolveMediaUrl(m.image),
+    fileSizeBytes: m.fileSizeBytes ?? 0,
+    isSynced: Boolean(m.isSynced),
+  }
+}
+
+function applyApiUser(u: ApiUser) {
+  userName.value = u.displayName
+  userEmail.value = u.email
+  hasPassword.value = u.hasPassword !== false
+  vaultLockEnabled.value = Boolean(u.vaultLockEnabled)
+  hasVaultLockPassword.value = Boolean(u.hasVaultLockPassword)
+  userBio.value = u.bio
+  userAvatar.value = resolveMediaUrl(u.avatar) ?? null
+  primaryDevice.value = u.primaryDevice || 'Android'
+  resurfacingFrequency.value = u.resurfacingFrequency || 'Weekly'
+  currentPlanId.value = u.planId || 'free'
+  isOfflineMode.value = !u.isSyncEnabled
+  serverCloudUsedBytes.value = typeof u.cloudUsedBytes === 'number' ? u.cloudUsedBytes : null
+  serverCloudUsedMb.value = u.cloudUsedMb
+  isAuthenticated.value = true
+}
+
+function persistLocalGuestState() {
+  try {
+    localStorage.setItem(
+      LOCAL_STATE_KEY,
+      JSON.stringify({
+        userName: userName.value,
+        userEmail: userEmail.value,
+        userBio: userBio.value,
+        userAvatar: userAvatar.value,
+        primaryDevice: primaryDevice.value,
+        resurfacingFrequency: resurfacingFrequency.value,
+        spaces: spaces.value,
+        collections: collectionsState.value,
+        manualConnections: manualConnections.value,
+      }),
+    )
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function hydrateFromOnboarding() {
   if (initialized.value) return
   initialized.value = true
+  void loadOfflineMemories().then((saved) => {
+    if (!saved) return
+    const cleaned = saved.filter((m) => !LEGACY_DEMO_MEMORY_IDS.has(m.id))
+    if (cleaned.length !== saved.length) {
+      void saveOfflineMemories(cleaned)
+    }
+    if (cleaned.length > 0 && !backendConnected.value) {
+      memories.value = cleaned
+    }
+  })
+
+  // Hydrate persisted Guest / local state (spaces, collections, connections, profile)
+  try {
+    const localRaw = localStorage.getItem(LOCAL_STATE_KEY)
+    if (localRaw && !getAuthToken()) {
+      const parsed = JSON.parse(localRaw)
+      if (parsed.userName) userName.value = parsed.userName
+      if (parsed.userEmail) userEmail.value = parsed.userEmail
+      if (parsed.userBio !== undefined) userBio.value = parsed.userBio
+      if (parsed.userAvatar !== undefined) userAvatar.value = parsed.userAvatar
+      if (parsed.primaryDevice) primaryDevice.value = parsed.primaryDevice
+      if (parsed.resurfacingFrequency) resurfacingFrequency.value = parsed.resurfacingFrequency
+      if (Array.isArray(parsed.spaces) && parsed.spaces.length > 0) spaces.value = parsed.spaces
+      if (Array.isArray(parsed.collections)) collectionsState.value = parsed.collections
+      if (Array.isArray(parsed.manualConnections)) manualConnections.value = parsed.manualConnections
+    }
+  } catch {
+    // Ignore malformed local state
+  }
+
   try {
     const raw = localStorage.getItem('whatwasit_onboarding_demo')
     if (!raw) return
@@ -383,14 +331,271 @@ function hydrateFromOnboarding() {
   }
 }
 
+async function hydrateFromBackend(force = false): Promise<boolean> {
+  if (!canCallBackend()) return false
+  if (backendHydrated.value && !force) return backendConnected.value
+
+  try {
+    const [meRes, spacesRes, memoriesRes, colsRes, connsRes, resurfRes] = await Promise.all([
+      api.me(),
+      api.getSpaces(),
+      api.getMemories(),
+      api.getCollections(),
+      api.getConnections(),
+      api.getResurfacing(),
+    ])
+
+    applyApiUser(meRes.user)
+
+    const nextMap: Record<string, number> = {}
+    const nextSpaces: string[] = []
+    for (const s of spacesRes.spaces) {
+      nextSpaces.push(s.name)
+      nextMap[s.name.toLowerCase()] = Number(s.id)
+    }
+    if (nextSpaces.length > 0) {
+      spaces.value = nextSpaces
+      spaceIdByName.value = nextMap
+    }
+
+    const serverMemories = memoriesRes.memories.map(mapApiMemory)
+    const localSaved = ((await loadOfflineMemories()) ?? []).filter(
+      (m) => !LEGACY_DEMO_MEMORY_IDS.has(m.id),
+    )
+    const localUnsynced = localSaved.filter((m) => !/^\d+$/.test(m.id))
+    memories.value = [...localUnsynced, ...serverMemories]
+
+    collectionsState.value = colsRes.collections.map((c) => ({
+      id: String(c.id),
+      name: c.name,
+      description: c.description,
+      isSuggested: Boolean(c.isSuggested),
+      memoryIds: c.memoryIds.map(String),
+      createdAt: c.createdAt,
+    }))
+
+    manualConnections.value = connsRes.manualConnections.map((c) => ({
+      id: String(c.id),
+      title: c.title,
+      reason: c.reason,
+      memoryIds: c.memoryIds.map(String),
+      createdAt: c.createdAt ? c.createdAt.slice(0, 10) : 'Recently',
+    }))
+
+    reminders.value = resurfRes.prompts.map((p) => ({
+      id: String(p.id),
+      prompt: p.text,
+      meta: p.meta,
+      kind: p.kind,
+      memoryId: p.memoryId ? String(p.memoryId) : undefined,
+      targetRoute: p.targetRoute || '/dashboard',
+      dismissed: Boolean(p.isDismissed),
+      snoozed: Boolean(p.isSnoozed),
+    }))
+
+    backendHydrated.value = true
+    backendConnected.value = true
+    return true
+  } catch {
+    backendConnected.value = false
+    if (!getAuthToken()) {
+      isAuthenticated.value = false
+    }
+    return false
+  }
+}
+
 export function useVaultStore() {
   hydrateFromOnboarding()
 
   const currentPlan = computed<VaultPlanInfo>(() => VAULT_PLANS[currentPlanId.value])
-  const cloudUsedMb = computed(() => 64 + memories.value.length * 6)
-  const cloudUsagePercent = computed(() => {
-    return Math.min(100, Math.max(2, Math.round((cloudUsedMb.value / currentPlan.value.quotaMb) * 100)))
+
+  // Real byte size of synced images only (0 when nothing is synced)
+  const cloudUsedBytes = computed(() => {
+    if (backendConnected.value && serverCloudUsedBytes.value !== null) {
+      return serverCloudUsedBytes.value
+    }
+    const syncedSum = memories.value.reduce((acc, m) => {
+      if (!m.isSynced) return acc
+      const bytes = m.fileSizeBytes && m.fileSizeBytes > 0 ? m.fileSizeBytes : estimateImageBytes(m.image)
+      return acc + bytes
+    }, 0)
+    if (syncedSum > 0) return syncedSum
+    if (backendConnected.value && serverCloudUsedMb.value !== null) {
+      return Math.round(serverCloudUsedMb.value * 1024 * 1024)
+    }
+    return 0
   })
+
+  const cloudUsedMb = computed(() => Number((cloudUsedBytes.value / (1024 * 1024)).toFixed(2)))
+  const cloudUsedLabel = computed(() => formatCloudBytes(cloudUsedBytes.value))
+  const syncedMemoriesCount = computed(() => memories.value.filter((m) => m.isSynced).length)
+  const unsyncedLocalMemories = computed(() =>
+    memories.value.filter((m) => !/^\d+$/.test(m.id)),
+  )
+  const unsyncedLocalCount = computed(() => unsyncedLocalMemories.value.length)
+
+  const cloudUsagePercent = computed(() => {
+    if (cloudUsedBytes.value <= 0) return 0
+    const quotaBytes = currentPlan.value.quotaMb * 1024 * 1024
+    return Math.min(100, Math.max(1, Math.round((cloudUsedBytes.value / quotaBytes) * 100)))
+  })
+
+  async function loginAsGuest(displayName = 'Guest User') {
+    const wasGuest = isGuestMode.value
+    setAuthToken(null)
+    isGuestMode.value = true
+    isAuthenticated.value = true
+    isOfflineMode.value = true
+    backendConnected.value = false
+    backendHydrated.value = false
+    vaultLockEnabled.value = false
+    hasVaultLockPassword.value = false
+    if (!wasGuest && (!localStorage.getItem(LOCAL_STATE_KEY) || userEmail.value === 'demo@whatwasit.app')) {
+      userName.value = displayName
+      userEmail.value = 'guest@local.device'
+      userBio.value = 'Offline-first Guest Vault — all memories stay on this device.'
+    }
+    try {
+      localStorage.setItem(GUEST_MODE_KEY, '1')
+    } catch {
+      // Ignore
+    }
+    persistLocalGuestState()
+    void saveOfflineMemories(memories.value)
+  }
+
+  function exitGuestFlag() {
+    isGuestMode.value = false
+    try {
+      localStorage.removeItem(GUEST_MODE_KEY)
+    } catch {
+      // Ignore
+    }
+  }
+
+  async function loginWithBackend(email: string, password: string) {
+    const wasGuest = isGuestMode.value
+    const res = await api.login({ email, password, device: 'Web Browser' })
+    exitGuestFlag()
+    setAuthToken(res.token)
+    applyApiUser(res.user)
+    backendHydrated.value = false
+    await hydrateFromBackend(true)
+    if (wasGuest && unsyncedLocalCount.value > 0) {
+      isSyncConfirmModalOpen.value = true
+    }
+    return res.user
+  }
+
+  async function registerWithBackend(payload: {
+    displayName: string
+    email: string
+    password: string
+    primaryDevice?: string
+    resurfacingFrequency?: string
+    bestPicks?: string[]
+  }) {
+    const res = await api.register(payload)
+    if (res.token && res.user) {
+      setAuthToken(res.token)
+      applyApiUser(res.user)
+      backendHydrated.value = false
+      await hydrateFromBackend(true)
+    }
+    return res
+  }
+
+  async function verifyEmailWithBackend(email: string, code: string) {
+    const res = await api.verifyEmail({ email, code, device: 'Web Browser' })
+    exitGuestFlag()
+    setAuthToken(res.token)
+    applyApiUser(res.user)
+    backendHydrated.value = false
+    await hydrateFromBackend(true)
+    return res.user
+  }
+
+  async function loginWithGoogleBackend(payload: { credential?: string; accessToken?: string }) {
+    const res = await api.googleAuth({ ...payload, device: 'Web Browser' })
+    if (res.needsSignup && res.googleProfile) {
+      pendingGoogleSignup.value = {
+        ...res.googleProfile,
+        accessToken: payload.accessToken,
+        credential: payload.credential,
+      }
+      return { needsSignup: true as const, googleProfile: res.googleProfile }
+    }
+    if (res.token && res.user) {
+      const wasGuest = isGuestMode.value
+      pendingGoogleSignup.value = null
+      exitGuestFlag()
+      setAuthToken(res.token)
+      applyApiUser(res.user)
+      backendHydrated.value = false
+      await hydrateFromBackend(true)
+      if (wasGuest && unsyncedLocalCount.value > 0) {
+        isSyncConfirmModalOpen.value = true
+      }
+      return { needsSignup: false as const, user: res.user }
+    }
+    throw new Error('Unexpected Google sign-in response.')
+  }
+
+  async function completeGoogleSignupWithBackend(payload: {
+    displayName: string
+    password?: string
+    primaryDevice?: string
+    resurfacingFrequency?: string
+    bestPicks?: string[]
+  }) {
+    const pending = pendingGoogleSignup.value
+    if (!pending) {
+      throw new Error('Google sign-in session expired. Please continue with Google again.')
+    }
+    const res = await api.googleAuth({
+      accessToken: pending.accessToken,
+      credential: pending.credential,
+      completeSignup: true,
+      displayName: payload.displayName,
+      password: payload.password,
+      primaryDevice: payload.primaryDevice,
+      resurfacingFrequency: payload.resurfacingFrequency,
+      bestPicks: payload.bestPicks,
+      device: payload.primaryDevice || 'Web Browser',
+    })
+    if (!res.token || !res.user) {
+      throw new Error('Could not complete Google account setup.')
+    }
+    pendingGoogleSignup.value = null
+    exitGuestFlag()
+    setAuthToken(res.token)
+    applyApiUser(res.user)
+    backendHydrated.value = false
+    await hydrateFromBackend(true)
+    return res.user
+  }
+
+  function clearPendingGoogleSignup() {
+    pendingGoogleSignup.value = null
+  }
+
+  async function logout() {
+    if (canCallBackend()) {
+      try {
+        await api.logout()
+      } catch {
+        // Proceed with local token cleanup even if offline
+      }
+    }
+    exitGuestFlag()
+    setAuthToken(null)
+    isAuthenticated.value = false
+    backendConnected.value = false
+    backendHydrated.value = false
+    serverCloudUsedBytes.value = null
+    serverCloudUsedMb.value = null
+  }
 
   function upgradePlan(planId: VaultPlanId) {
     currentPlanId.value = planId
@@ -402,6 +607,13 @@ export function useVaultStore() {
       )
     } catch {
       // Ignore storage errors
+    }
+
+    if (canCallBackend()) {
+      api
+        .updatePlan(planId)
+        .then((res) => applyApiUser(res.user))
+        .catch(() => {})
     }
   }
 
@@ -466,10 +678,14 @@ export function useVaultStore() {
     ocrText?: string
     image?: string
   }) {
-    memories.value.unshift({
-      id: `mem-${Date.now()}`,
+    const tempId = `mem-${Date.now()}`
+    const category = payload.category || 'Personal'
+    const tags = [category.toLowerCase(), 'captured']
+
+    const newMemory: DemoMemory = {
+      id: tempId,
       title: payload.title,
-      category: payload.category || 'Personal',
+      category,
       source: payload.source || 'Quick Capture',
       savedAgo: 'Just now',
       savedDaysAgo: 0,
@@ -479,9 +695,54 @@ export function useVaultStore() {
       location: payload.location || undefined,
       ocrText: payload.ocrText || '',
       notes: payload.notes || 'Saved offline to your local Memory Vault.',
-      tags: [(payload.category || 'personal').toLowerCase(), 'captured'],
+      tags,
       image: payload.image || undefined,
-    })
+    }
+    memories.value.unshift(newMemory)
+    void saveOfflineMemories(memories.value)
+    void useLocalVaultFolder().saveMemoryToLocalFolder(newMemory)
+    useToast().success(
+      isOfflineMode.value
+        ? `Saved "${newMemory.title}" locally in #${category}`
+        : `Saved & synced "${newMemory.title}" to #${category}`,
+      'Memory Saved',
+    )
+
+    // Offline-first: ONLY upload photos/memories to the server when Cloud Sync is enabled!
+    if (canCallBackend() && !isOfflineMode.value) {
+      const spaceId = spaceIdByName.value[category.toLowerCase()]
+      api
+        .createMemory({
+          title: payload.title,
+          category,
+          spaceId,
+          source: payload.source || 'Quick Capture',
+          detailKind: payload.detailKind,
+          price: payload.price,
+          location: payload.location,
+          ocrText: payload.ocrText || '',
+          notes: payload.notes || '',
+          tags,
+          image: payload.image,
+        })
+        .then((res) => {
+          const idx = memories.value.findIndex((m) => m.id === tempId)
+          if (idx !== -1) {
+            memories.value[idx] = mapApiMemory(res.memory)
+            void saveOfflineMemories(memories.value)
+          }
+          if (typeof res.cloudUsedBytes === 'number') {
+            serverCloudUsedBytes.value = res.cloudUsedBytes
+          }
+          if (typeof res.cloudUsedMb === 'number') {
+            serverCloudUsedMb.value = res.cloudUsedMb
+          }
+          if (res.memory.spaceId) {
+            spaceIdByName.value[res.memory.category.toLowerCase()] = res.memory.spaceId
+          }
+        })
+        .catch(() => {})
+    }
   }
 
   function updateMemory(
@@ -500,7 +761,7 @@ export function useVaultStore() {
     const idx = memories.value.findIndex((m) => m.id === id)
     if (idx === -1) return
     const existing = memories.value[idx]!
-    memories.value[idx] = {
+    const updatedMemory: DemoMemory = {
       ...existing,
       title: patch.title,
       category: patch.category,
@@ -511,10 +772,45 @@ export function useVaultStore() {
       tags: patch.tags,
       image: patch.image || undefined,
     }
+    memories.value[idx] = updatedMemory
+    void saveOfflineMemories(memories.value)
+    void useLocalVaultFolder().saveMemoryToLocalFolder(updatedMemory)
+    useToast().success(`Updated "${updatedMemory.title}"`, 'Memory Updated')
+
+    if (canCallBackend() && !isOfflineMode.value && /^\d+$/.test(id)) {
+      const spaceId = spaceIdByName.value[patch.category.toLowerCase()]
+      api
+        .updateMemory(id, {
+          title: patch.title,
+          category: patch.category,
+          spaceId,
+          price: patch.price?.trim() || undefined,
+          detailKind: patch.detailKind ?? existing.detailKind,
+          location: patch.location?.trim() || undefined,
+          notes: patch.notes,
+          tags: patch.tags,
+          image: patch.image,
+        })
+        .then((res) => {
+          const nextIdx = memories.value.findIndex((m) => m.id === id)
+          if (nextIdx !== -1) {
+            memories.value[nextIdx] = mapApiMemory(res.memory)
+          }
+          if (typeof res.cloudUsedBytes === 'number') {
+            serverCloudUsedBytes.value = res.cloudUsedBytes
+          }
+          if (typeof res.cloudUsedMb === 'number') {
+            serverCloudUsedMb.value = res.cloudUsedMb
+          }
+        })
+        .catch(() => {})
+    }
   }
 
   function deleteMemory(id: string) {
     memories.value = memories.value.filter((m) => m.id !== id)
+    void saveOfflineMemories(memories.value)
+    useToast().info('Memory removed from your vault.')
     collectionsState.value.forEach((col) => {
       col.memoryIds = col.memoryIds.filter((mid) => mid !== id)
     })
@@ -524,6 +820,20 @@ export function useVaultStore() {
         memoryIds: conn.memoryIds.filter((mid) => mid !== id),
       }))
       .filter((conn) => conn.memoryIds.length >= 2)
+
+    if (canCallBackend() && !isOfflineMode.value && /^\d+$/.test(id)) {
+      api
+        .deleteMemory(id)
+        .then((res) => {
+          if (typeof res.cloudUsedBytes === 'number') {
+            serverCloudUsedBytes.value = res.cloudUsedBytes
+          }
+          if (typeof res.cloudUsedMb === 'number') {
+            serverCloudUsedMb.value = res.cloudUsedMb
+          }
+        })
+        .catch(() => {})
+    }
   }
 
   function createManualConnection(payload: {
@@ -533,17 +843,47 @@ export function useVaultStore() {
   }) {
     const trimmed = payload.title.trim()
     if (!trimmed || payload.memoryIds.length < 2) return
+    const tempId = `conn-${Date.now()}`
+    const uniqueIds = [...new Set(payload.memoryIds)]
+
     manualConnections.value.unshift({
-      id: `conn-${Date.now()}`,
+      id: tempId,
       title: trimmed,
       reason: payload.reason.trim() || 'Linked manually',
-      memoryIds: [...new Set(payload.memoryIds)],
+      memoryIds: uniqueIds,
       createdAt: 'Just now',
     })
+    persistLocalGuestState()
+
+    if (canCallBackend()) {
+      api
+        .createConnection({
+          title: trimmed,
+          reason: payload.reason.trim() || 'Linked manually',
+          memoryIds: uniqueIds,
+        })
+        .then((res) => {
+          const idx = manualConnections.value.findIndex((c) => c.id === tempId)
+          if (idx !== -1) {
+            manualConnections.value[idx] = {
+              id: String(res.connection.id),
+              title: res.connection.title,
+              reason: res.connection.reason,
+              memoryIds: res.connection.memoryIds.map(String),
+              createdAt: 'Just now',
+            }
+          }
+        })
+        .catch(() => {})
+    }
   }
 
   function deleteManualConnection(id: string) {
     manualConnections.value = manualConnections.value.filter((c) => c.id !== id)
+    persistLocalGuestState()
+    if (canCallBackend() && /^\d+$/.test(id)) {
+      api.deleteConnection(id).catch(() => {})
+    }
   }
 
   function createCollection(payload: {
@@ -553,18 +893,46 @@ export function useVaultStore() {
   }) {
     const trimmed = payload.name.trim()
     if (!trimmed) return
+    const tempId = `col-${Date.now()}`
+    const description = payload.description?.trim() || 'Personal memory collection.'
+    const memoryIds = payload.memoryIds ? [...payload.memoryIds] : []
+
     collectionsState.value.unshift({
-      id: `col-${Date.now()}`,
+      id: tempId,
       name: trimmed,
-      description: payload.description?.trim() || 'Personal memory collection.',
+      description,
       isSuggested: false,
-      memoryIds: payload.memoryIds ? [...payload.memoryIds] : [],
+      memoryIds,
       createdAt: 'Just now',
     })
+    persistLocalGuestState()
+
+    if (canCallBackend()) {
+      api
+        .createCollection({ name: trimmed, description, memoryIds })
+        .then((res) => {
+          const idx = collectionsState.value.findIndex((c) => c.id === tempId)
+          if (idx !== -1) {
+            collectionsState.value[idx] = {
+              id: String(res.collection.id),
+              name: res.collection.name,
+              description: res.collection.description,
+              isSuggested: Boolean(res.collection.isSuggested),
+              memoryIds: res.collection.memoryIds.map(String),
+              createdAt: res.collection.createdAt || 'Just now',
+            }
+          }
+        })
+        .catch(() => {})
+    }
   }
 
   function deleteCollection(id: string) {
     collectionsState.value = collectionsState.value.filter((c) => c.id !== id)
+    persistLocalGuestState()
+    if (canCallBackend() && /^\d+$/.test(id)) {
+      api.deleteCollection(id).catch(() => {})
+    }
   }
 
   function toggleMemoryInCollection(collectionId: string, memoryId: string) {
@@ -575,11 +943,19 @@ export function useVaultStore() {
     } else {
       col.memoryIds = [memoryId, ...col.memoryIds]
     }
+    persistLocalGuestState()
+
+    if (canCallBackend() && /^\d+$/.test(collectionId) && /^\d+$/.test(memoryId)) {
+      api.toggleMemoryInCollection(collectionId, memoryId).catch(() => {})
+    }
   }
 
   function acceptSuggestedCollection(collectionId: string) {
     const col = collectionsState.value.find((c) => c.id === collectionId)
     if (col) col.isSuggested = false
+    if (canCallBackend() && /^\d+$/.test(collectionId)) {
+      api.acceptSuggestedCollection(collectionId).catch(() => {})
+    }
   }
 
   function addSpace(name: string) {
@@ -587,26 +963,66 @@ export function useVaultStore() {
     if (!trimmed) return
     if (!spaces.value.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
       spaces.value.push(trimmed)
+      persistLocalGuestState()
+      useToast().success(`Created Vault Space "#${trimmed}"`, 'Vault Created')
+      if (canCallBackend()) {
+        api
+          .createSpace(trimmed)
+          .then((res) => {
+            spaceIdByName.value[res.space.name.toLowerCase()] = Number(res.space.id)
+          })
+          .catch(() => {})
+      }
     }
   }
 
   function renameSpace(oldName: string, newName: string) {
     const trimmed = newName.trim()
     if (!trimmed || oldName.toLowerCase() === trimmed.toLowerCase()) return
-    if (spaces.value.some((s) => s.toLowerCase() === trimmed.toLowerCase())) return
+    if (spaces.value.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+      useToast().warning(`A Vault Space named "#${trimmed}" already exists.`)
+      return
+    }
+
+    const oldId = spaceIdByName.value[oldName.toLowerCase()]
     spaces.value = spaces.value.map((s) => (s === oldName ? trimmed : s))
     memories.value = memories.value.map((m) =>
       m.category.toLowerCase() === oldName.toLowerCase() ? { ...m, category: trimmed } : m,
     )
+    void saveOfflineMemories(memories.value)
+    persistLocalGuestState()
+    useToast().success(`Renamed "#${oldName}" to "#${trimmed}"`, 'Vault Updated')
+
+    if (oldId) {
+      delete spaceIdByName.value[oldName.toLowerCase()]
+      spaceIdByName.value[trimmed.toLowerCase()] = oldId
+      if (canCallBackend()) {
+        api.renameSpace(oldId, trimmed).catch(() => {})
+      }
+    }
   }
 
   function deleteSpace(name: string) {
-    if (spaces.value.length <= 1) return
+    if (spaces.value.length <= 1) {
+      useToast().warning('You need at least 1 Vault Space remaining.')
+      return
+    }
+    const oldId = spaceIdByName.value[name.toLowerCase()]
     spaces.value = spaces.value.filter((s) => s !== name)
     const fallback = spaces.value[0] || 'Personal'
     memories.value = memories.value.map((m) =>
       m.category.toLowerCase() === name.toLowerCase() ? { ...m, category: fallback } : m,
     )
+    void saveOfflineMemories(memories.value)
+    persistLocalGuestState()
+    useToast().info(`Deleted "#${name}". Its memories were moved to "#${fallback}".`, 'Vault Deleted')
+
+    if (oldId) {
+      delete spaceIdByName.value[name.toLowerCase()]
+      if (canCallBackend()) {
+        api.deleteSpace(oldId).catch(() => {})
+      }
+    }
   }
 
   function updateProfile(patch: {
@@ -614,6 +1030,8 @@ export function useVaultStore() {
     email?: string
     bio?: string
     avatar?: string | null
+    primaryDevice?: string
+    resurfacingFrequency?: string
   }) {
     if (patch.displayName !== undefined && patch.displayName.trim()) {
       userName.value = patch.displayName.trim()
@@ -627,6 +1045,14 @@ export function useVaultStore() {
     if (patch.avatar !== undefined) {
       userAvatar.value = patch.avatar
     }
+    if (patch.primaryDevice !== undefined) {
+      primaryDevice.value = patch.primaryDevice
+    }
+    if (patch.resurfacingFrequency !== undefined) {
+      resurfacingFrequency.value = patch.resurfacingFrequency
+    }
+    persistLocalGuestState()
+
     try {
       const existing = JSON.parse(localStorage.getItem('whatwasit_onboarding_demo') || '{}')
       localStorage.setItem(
@@ -644,6 +1070,20 @@ export function useVaultStore() {
     } catch {
       // Ignore storage errors
     }
+
+    if (canCallBackend()) {
+      api
+        .updateProfile({
+          displayName: userName.value,
+          email: userEmail.value,
+          bio: userBio.value,
+          avatar: patch.avatar,
+          primaryDevice: primaryDevice.value,
+          resurfacingFrequency: resurfacingFrequency.value,
+        })
+        .then((res) => applyApiUser(res.user))
+        .catch(() => {})
+    }
   }
 
   function dismissReminder(id: string) {
@@ -651,6 +1091,9 @@ export function useVaultStore() {
     if (target) {
       target.dismissed = true
       target.snoozed = false
+    }
+    if (canCallBackend() && /^\d+$/.test(id)) {
+      api.dismissPrompt(id).catch(() => {})
     }
   }
 
@@ -660,6 +1103,9 @@ export function useVaultStore() {
       target.snoozed = true
       target.dismissed = false
     }
+    if (canCallBackend() && /^\d+$/.test(id)) {
+      api.snoozePrompt(id).catch(() => {})
+    }
   }
 
   function restoreReminder(id: string) {
@@ -668,10 +1114,133 @@ export function useVaultStore() {
       target.dismissed = false
       target.snoozed = false
     }
+    if (canCallBackend() && /^\d+$/.test(id)) {
+      api.restorePrompt(id).catch(() => {})
+    }
+  }
+
+  async function pushLocalUnsyncedToCloud() {
+    if (!canCallBackend() || isOfflineMode.value) return
+    const unsynced = memories.value.filter((m) => !/^\d+$/.test(m.id))
+    if (unsynced.length === 0) return
+
+    try {
+      const payload = unsynced.map((m) => ({
+        clientUid: m.id,
+        title: m.title,
+        category: m.category,
+        spaceId: spaceIdByName.value[m.category.toLowerCase()],
+        source: m.source,
+        detailKind: m.detailKind,
+        price: m.price,
+        location: m.location,
+        ocrText: m.ocrText,
+        notes: m.notes,
+        tags: m.tags,
+        image: m.image,
+      }))
+      const res = await api.syncPush(payload)
+      if (typeof res.cloudUsedMb === 'number') {
+        serverCloudUsedMb.value = res.cloudUsedMb
+      }
+      // Re-hydrate so local clientUid items receive their real server IDs
+      await hydrateFromBackend(true)
+      void saveOfflineMemories(memories.value)
+    } catch {
+      // Keep local memories safe if upload fails
+    }
+  }
+
+  async function saveVaultLockSetting(
+    enabled: boolean,
+    vaultPassword?: string,
+    currentVaultPassword?: string,
+  ) {
+    if (canCallBackend()) {
+      const res = await api.updateVaultLock({ enabled, vaultPassword, currentVaultPassword })
+      applyApiUser(res.user)
+      return res.user
+    }
+    vaultLockEnabled.value = enabled
+    if (vaultPassword && vaultPassword.length >= 4) {
+      hasVaultLockPassword.value = true
+    }
+    return null
+  }
+
+  function openCloudAuthModal() {
+    isCloudAuthModalOpen.value = true
+  }
+
+  function closeCloudAuthModal() {
+    isCloudAuthModalOpen.value = false
+  }
+
+  async function confirmSyncLocalFilesToCloud() {
+    if (!canCallBackend()) {
+      isSyncConfirmModalOpen.value = false
+      return
+    }
+    const countToSync = unsyncedLocalCount.value
+    try {
+      const profileRes = await api.updateProfile({ isSyncEnabled: true })
+      applyApiUser(profileRes.user)
+      isOfflineMode.value = false
+      await pushLocalUnsyncedToCloud()
+      isSyncConfirmModalOpen.value = false
+      useToast().success(
+        `Synced ${countToSync} local ${countToSync === 1 ? 'file' : 'files'} to ${userEmail.value}`,
+        'Cloud Sync Complete',
+      )
+    } catch {
+      useToast().error('Unable to sync local files right now. Your files remain safe locally.')
+    }
+  }
+
+  function retainLocalFilesOnly() {
+    isSyncConfirmModalOpen.value = false
+    isOfflineMode.value = true
+    useToast().info(
+      `Retained ${unsyncedLocalCount.value} ${unsyncedLocalCount.value === 1 ? 'file' : 'files'} locally on this device.`,
+      'Kept Local Only',
+    )
   }
 
   function toggleOfflineMode() {
+    // Guest users must sign in or create & verify an account before enabling Cloud Sync
+    if (isGuestMode.value || !getAuthToken()) {
+      isOfflineMode.value = true
+      isCloudAuthModalOpen.value = true
+      useToast().info(
+        'Sign in or create a verified account to enable Cloud Sync.',
+        'Account Required for Cloud Sync',
+      )
+      return
+    }
+
+    const turningOn = isOfflineMode.value
+    if (turningOn && unsyncedLocalCount.value > 0) {
+      // Ask the user first whether to sync their unsynced local files or retain them locally
+      isSyncConfirmModalOpen.value = true
+      return
+    }
+
     isOfflineMode.value = !isOfflineMode.value
+    const syncNowEnabled = !isOfflineMode.value
+    useToast().info(
+      syncNowEnabled
+        ? 'Cloud Sync enabled for new captures.'
+        : 'Cloud Sync paused — captures will stay local only.',
+      syncNowEnabled ? 'Cloud Sync ON' : 'Offline-First Mode',
+    )
+    if (canCallBackend()) {
+      api
+        .updateProfile({ isSyncEnabled: syncNowEnabled })
+        .then((res) => applyApiUser(res.user))
+        .catch(() => {
+          useToast().error('Could not reach server to update Cloud Sync preference.')
+        })
+    }
   }
 
   function openCaptureModal() {
@@ -690,7 +1259,17 @@ export function useVaultStore() {
     isAddSpaceModalOpen.value = false
   }
 
-  function triggerVaultOpening(greeting?: string) {
+  function triggerVaultOpening(greeting?: string, options?: { force?: boolean }) {
+    const unlockedThisSession =
+      typeof sessionStorage !== 'undefined' &&
+      sessionStorage.getItem('whatwasit_vault_unlocked_session') === '1'
+
+    // If Vault MPIN Lock is enabled and not unlocked yet, defer the 3D chest animation
+    // until AFTER the user verifies their 4-digit MPIN.
+    if (vaultLockEnabled.value && !unlockedThisSession && !options?.force) {
+      return
+    }
+
     vaultOpeningGreeting.value = greeting || `Welcome, ${userName.value}`
     isVaultOpening.value = true
   }
@@ -699,17 +1278,35 @@ export function useVaultStore() {
     isVaultOpening.value = false
   }
 
+  function getSpaceId(spaceName: string): number | undefined {
+    return spaceIdByName.value[spaceName.toLowerCase()]
+  }
+
   return {
+    isAuthenticated,
+    isGuestMode,
+    isCloudAuthModalOpen,
+    isSyncConfirmModalOpen,
+    backendConnected,
+    pendingGoogleSignup,
     userName,
     userEmail,
+    hasPassword,
+    vaultLockEnabled,
+    hasVaultLockPassword,
     userBio,
     userAvatar,
     primaryDevice,
     resurfacingFrequency,
     currentPlanId,
     currentPlan,
+    cloudUsedBytes,
     cloudUsedMb,
+    cloudUsedLabel,
     cloudUsagePercent,
+    syncedMemoriesCount,
+    unsyncedLocalMemories,
+    unsyncedLocalCount,
     isOfflineMode,
     searchQuery,
     isCaptureModalOpen,
@@ -722,6 +1319,20 @@ export function useVaultStore() {
     activeReminders,
     collections,
     manualConnections,
+    hydrateFromBackend,
+    loginAsGuest,
+    loginWithBackend,
+    loginWithGoogleBackend,
+    completeGoogleSignupWithBackend,
+    clearPendingGoogleSignup,
+    registerWithBackend,
+    verifyEmailWithBackend,
+    logout,
+    openCloudAuthModal,
+    closeCloudAuthModal,
+    confirmSyncLocalFilesToCloud,
+    retainLocalFilesOnly,
+    getSpaceId,
     filterMemories,
     addMemory,
     updateMemory,
@@ -737,6 +1348,7 @@ export function useVaultStore() {
     deleteSpace,
     updateProfile,
     upgradePlan,
+    saveVaultLockSetting,
     dismissReminder,
     snoozeReminder,
     restoreReminder,
