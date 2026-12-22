@@ -4,11 +4,16 @@ import { animate } from 'framer-motion/dom'
 import {
   Camera,
   CheckCircle2,
+  Cloud,
   FileText,
+  FolderSearch,
+  Globe,
+  HardDrive,
   Hash,
   ImagePlus,
   Link2,
   Mic,
+  Monitor,
   Scan,
   Square,
   Upload,
@@ -23,7 +28,9 @@ import {
   inferDetailKindFromSpace,
   type MemoryDetailKind,
 } from '@/utils/memoryDetails'
-import sampleSneakers from '@/assets/samples/capture-sneakers.jpg'
+import { useDesktopCapture } from '@/composables/useDesktopCapture'
+import { useLocalVaultFolder } from '@/composables/useLocalVaultFolder'
+import { useVaultStore } from '@/composables/useVaultStore'
 
 type CaptureMode = 'media' | 'link' | 'voice' | 'text'
 
@@ -71,10 +78,60 @@ let voiceTimer: ReturnType<typeof setInterval> | null = null
 // Shared fields
 const title = ref('')
 const category = ref(props.spaces[0] || 'Shopping')
+const sourcePlatform = ref('TikTok Screenshot')
+const customPlatform = ref('')
 const detailKind = ref<MemoryDetailKind>(inferDetailKindFromSpace(category.value))
 const detailKindManual = ref(false)
 const detailValue = ref('')
 const notes = ref('')
+
+const {
+  isScreenCaptureSupported,
+  captureLiveScreenWindow,
+  consumeQueuedCapture,
+} = useDesktopCapture()
+const {
+  isSupported: isLocalFolderSupported,
+  isConnected: isLocalFolderConnected,
+  folderName: localFolderName,
+  connectLocalVaultFolder,
+} = useLocalVaultFolder()
+const { isOfflineMode, toggleOfflineMode, memories } = useVaultStore()
+const isCapturingScreen = ref(false)
+const isConnectingFolder = ref(false)
+
+async function handleQuickConnectFolder() {
+  isConnectingFolder.value = true
+  try {
+    await connectLocalVaultFolder(props.spaces, memories.value)
+  } finally {
+    isConnectingFolder.value = false
+  }
+}
+
+const platformOptions: BaseSelectOption[] = [
+  { value: 'Snipping Tool (Desktop)', label: 'Snipping Tool (Desktop)' },
+  { value: 'Screenshots Folder', label: 'Screenshots Folder' },
+  { value: 'Screen Capture', label: 'Screen / Window Capture' },
+  { value: 'TikTok Screenshot', label: 'TikTok' },
+  { value: 'Facebook Screenshot', label: 'Facebook' },
+  { value: 'Instagram Screenshot', label: 'Instagram' },
+  { value: 'YouTube Screenshot', label: 'YouTube' },
+  { value: 'Browser Screenshot', label: 'Browser / Web' },
+  { value: 'Camera Photo', label: 'Camera / In-Store' },
+  { value: 'Gallery Screenshot', label: 'Gallery Screenshot' },
+  { value: 'Chat / Messenger', label: 'Chat / Messenger' },
+  { value: 'other', label: 'Other Platform' },
+]
+
+watch(linkUrl, (url) => {
+  const lower = url.toLowerCase()
+  if (lower.includes('tiktok.com')) sourcePlatform.value = 'TikTok Screenshot'
+  else if (lower.includes('facebook.com') || lower.includes('fb.')) sourcePlatform.value = 'Facebook Screenshot'
+  else if (lower.includes('instagram.com') || lower.includes('instagr.am')) sourcePlatform.value = 'Instagram Screenshot'
+  else if (lower.includes('youtube.com') || lower.includes('youtu.be')) sourcePlatform.value = 'YouTube Screenshot'
+  else if (lower.startsWith('http')) sourcePlatform.value = 'Browser Screenshot'
+})
 
 const detailConfig = computed(() => getDetailFieldConfig(detailKind.value))
 
@@ -111,6 +168,8 @@ function resetForm() {
   voiceSeconds.value = 0
   title.value = ''
   category.value = props.spaces[0] || 'Shopping'
+  sourcePlatform.value = 'TikTok Screenshot'
+  customPlatform.value = ''
   detailKindManual.value = false
   detailKind.value = inferDetailKindFromSpace(category.value)
   detailValue.value = ''
@@ -144,6 +203,14 @@ watch(
       document.body.style.overflow = 'hidden'
       window.addEventListener('keydown', handleKeydown)
       window.addEventListener('paste', handlePaste)
+
+      const queued = consumeQueuedCapture()
+      if (queued) {
+        mode.value = 'media'
+        previewImage.value = queued.dataUrl
+        sourcePlatform.value = queued.source
+        runSimulatedOcr(queued.suggestedTitle)
+      }
 
       await nextTick()
       if (backdropRef.value) {
@@ -208,12 +275,18 @@ function runSimulatedOcr(suggestedTitle: string) {
   }, 550)
 }
 
-function useSampleScreenshot() {
-  previewImage.value = sampleSneakers
-  runSimulatedOcr('Store Find — Cream Sneakers')
-  if (!detailValue.value) {
-    detailKind.value = 'price'
-    detailValue.value = '₱8,495'
+async function handleLiveScreenSnip() {
+  isCapturingScreen.value = true
+  try {
+    const dataUrl = await captureLiveScreenWindow()
+    if (dataUrl) {
+      mode.value = 'media'
+      previewImage.value = dataUrl
+      sourcePlatform.value = 'Screen Capture'
+      runSimulatedOcr(`Desktop Capture ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)
+    }
+  } finally {
+    isCapturingScreen.value = false
   }
 }
 
@@ -264,11 +337,16 @@ function handleSubmit() {
 
   if (!resolvedTitle) return
 
+  const resolvedPlatform =
+    sourcePlatform.value === 'other'
+      ? customPlatform.value.trim() || 'Other Platform'
+      : sourcePlatform.value
+
   const sourceMap: Record<CaptureMode, string> = {
-    media: previewImage.value ? 'Gallery / Screenshot' : 'Photo Capture',
-    link: linkUrl.value.trim() || 'Website Link',
+    media: resolvedPlatform,
+    link: resolvedPlatform,
     voice: `Voice Note (${formatSeconds(voiceSeconds.value)})`,
-    text: 'Quick Note',
+    text: resolvedPlatform === 'TikTok Screenshot' ? 'Quick Note' : resolvedPlatform,
   }
 
   const trimmedDetail = detailValue.value.trim()
@@ -417,13 +495,24 @@ function handleSubmit() {
                   <Upload class="h-5 w-5" />
                 </div>
                 <p class="mt-2.5 text-sm font-bold text-slate-800">
-                  Drop a screenshot or pick from gallery
+                  Drop a screenshot from TikTok, Facebook, Instagram, or pick from gallery
                 </p>
                 <p class="mt-0.5 text-[11px] text-slate-500">
                   You can also press <kbd class="rounded bg-white px-1 py-0.5 font-mono text-[10px] ring-1 ring-slate-200">Ctrl+V</kbd> to paste a screenshot
                 </p>
 
                 <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <BaseButton
+                    v-if="isScreenCaptureSupported"
+                    variant="secondary"
+                    size="sm"
+                    :loading="isCapturingScreen"
+                    @click="handleLiveScreenSnip"
+                  >
+                    <Monitor class="h-3.5 w-3.5 text-brand-indigo" />
+                    <span>{{ isCapturingScreen ? 'Capturing...' : 'Snip Screen / Window' }}</span>
+                  </BaseButton>
+
                   <BaseButton
                     variant="secondary"
                     size="sm"
@@ -441,14 +530,6 @@ function handleSubmit() {
                     <Camera class="h-3.5 w-3.5 text-brand-indigo" />
                     <span>Take Photo</span>
                   </BaseButton>
-
-                  <button
-                    type="button"
-                    class="cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-semibold text-brand-indigo transition-colors hover:bg-indigo-50"
-                    @click="useSampleScreenshot"
-                  >
-                    Try sample
-                  </button>
                 </div>
               </div>
             </div>
@@ -496,22 +577,44 @@ function handleSubmit() {
               </p>
             </div>
 
-            <!-- 3. Details & Space Assignment -->
-            <div class="grid gap-4 sm:grid-cols-3">
-              <div class="sm:col-span-2">
-                <BaseInput
-                  id="cap-title"
-                  v-model="title"
-                  label="Title (auto-suggested or custom)"
-                  :icon="Scan"
-                />
-              </div>
+            <!-- 3. Details, Platform & Space Assignment -->
+            <div class="grid gap-4 sm:grid-cols-2">
+              <BaseInput
+                id="cap-title"
+                v-model="title"
+                label="Title (auto-suggested or custom)"
+                :icon="Scan"
+              />
               <BaseSelect
                 id="cap-vault-space"
                 v-model="category"
                 label="Vault Space"
                 :icon="Hash"
                 :options="spaceOptions"
+              />
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <BaseSelect
+                id="cap-source-platform"
+                v-model="sourcePlatform"
+                label="Captured From (Platform)"
+                :icon="Globe"
+                :options="platformOptions"
+              />
+              <BaseInput
+                v-if="sourcePlatform === 'other'"
+                id="cap-custom-platform"
+                v-model="customPlatform"
+                label="Platform name (e.g. X, Reddit, Shopee)"
+                :icon="Globe"
+              />
+              <BaseInput
+                v-else
+                id="cap-notes"
+                v-model="notes"
+                label="Personal note (optional)"
+                :icon="FileText"
               />
             </div>
 
@@ -535,11 +638,77 @@ function handleSubmit() {
             </div>
 
             <BaseInput
-              id="cap-notes"
+              v-if="sourcePlatform === 'other'"
+              id="cap-notes-extra"
               v-model="notes"
               label="Personal note (optional)"
               :icon="FileText"
             />
+
+            <!-- Offline-First Storage Destination & First-Time Setup Option -->
+            <div
+              v-if="isOfflineMode && !isLocalFolderConnected"
+              class="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-start gap-2.5">
+                  <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                    <HardDrive class="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">
+                      Saving Offline-First (Browser Vault Only)
+                    </p>
+                    <p class="mt-0.5 text-[11px] text-slate-600">
+                      Photos stay strictly on your device and are not uploaded to the server until Cloud Sync is enabled.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <BaseButton
+                  v-if="isLocalFolderSupported"
+                  variant="secondary"
+                  size="sm"
+                  :loading="isConnectingFolder"
+                  @click="handleQuickConnectFolder"
+                >
+                  <FolderSearch class="h-3.5 w-3.5 text-brand-indigo" />
+                  <span>{{ isConnectingFolder ? 'Connecting...' : 'Connect PC Folder' }}</span>
+                </BaseButton>
+                <BaseButton
+                  variant="secondary"
+                  size="sm"
+                  @click="toggleOfflineMode"
+                >
+                  <Cloud class="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Enable Cloud Sync</span>
+                </BaseButton>
+              </div>
+            </div>
+
+            <div
+              v-else
+              class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2 text-[11px] font-semibold text-slate-600"
+            >
+              <span class="inline-flex items-center gap-1.5">
+                <Cloud v-if="!isOfflineMode" class="h-3.5 w-3.5 text-emerald-600" />
+                <FolderSearch v-else class="h-3.5 w-3.5 text-brand-indigo" />
+                <span v-if="!isOfflineMode && isLocalFolderConnected">
+                  Saving locally to "{{ localFolderName }}" + Cloud Sync
+                </span>
+                <span v-else-if="!isOfflineMode">
+                  Saving locally + syncing to Cloud Vault
+                </span>
+                <span v-else>
+                  Offline-First · Saving directly to "{{ localFolderName }}" (Not uploaded to cloud)
+                </span>
+              </span>
+              <span class="text-[10px] font-bold uppercase text-emerald-700">
+                {{ isOfflineMode ? 'Local Only' : 'Synced' }}
+              </span>
+            </div>
 
             <BaseButton type="submit" variant="primary" size="lg" full-width sheen>
               <span class="relative">Save to Memory Vault</span>
