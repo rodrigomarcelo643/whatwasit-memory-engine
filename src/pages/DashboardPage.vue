@@ -24,6 +24,7 @@ import LogoutConfirmModal from '@/components/dashboard/LogoutConfirmModal.vue'
 import QuickCaptureModal from '@/components/dashboard/QuickCaptureModal.vue'
 import SignInModal from '@/components/auth/SignInModal.vue'
 import SyncConfirmModal from '@/components/dashboard/SyncConfirmModal.vue'
+import VaultAiOrchestrator from '@/components/dashboard/VaultAiOrchestrator.vue'
 import VaultLockScreen from '@/components/dashboard/VaultLockScreen.vue'
 import VaultTourOverlay from '@/components/dashboard/VaultTourOverlay.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -146,6 +147,8 @@ const currentSectionLabel = computed(() => {
     '/dashboard/collections': 'Collections',
     '/dashboard/connections': 'Connections',
     '/dashboard/resurfacing': 'Resurfacing',
+    '/dashboard/local-files': 'Device Files',
+    '/dashboard/my-computer': 'My Computer',
     '/dashboard/settings': 'Settings',
   }
   return map[route.path] ?? 'Memory Library'
@@ -205,6 +208,7 @@ const SIDEBAR_TOUR_TARGETS = new Set([
   '[data-tour="nav-recall"]',
   '[data-tour="nav-collections"]',
   '[data-tour="nav-connections"]',
+  '[data-tour="nav-local-files"]',
   '[data-tour="nav-resurfacing"]',
   '[data-tour="vault-spaces"]',
   '[data-tour="sidebar-plan"]',
@@ -672,6 +676,9 @@ function submitNewSpace() {
 
     <!-- Desktop Snipping Tool / Screenshots Folder Detection Toast -->
     <DesktopScreenshotBanner />
+
+    <!-- Local-First + Cloud Smart AI Orchestrator (Ctrl+V Screenshot Logging & Local File Commands) -->
+    <VaultAiOrchestrator />
 
     <!-- GCash-Style 4-Digit Vault MPIN Lock Screen -->
     <VaultLockScreen
