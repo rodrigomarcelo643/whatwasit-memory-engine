@@ -9,23 +9,33 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  Cloud,
+  Crown,
   Dumbbell,
   Film,
+  FolderCheck,
+  FolderSync,
   Gift,
   Hammer,
+  HardDrive,
   Heart,
   Info,
   KeyRound,
   Laptop,
   Lightbulb,
+  Lock,
   Mail,
   MapPin,
   Plus,
+  ShieldCheck,
   ShoppingBag,
   Smartphone,
+  Sparkles,
   UserRound,
   Utensils,
+  WifiOff,
   X,
+  Zap,
 } from 'lucide-vue-next'
 import BrandLogo from '@/components/navbar/BrandLogo.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -33,7 +43,8 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import SignInModal from '@/components/auth/SignInModal.vue'
 import LegalModal from '@/components/auth/LegalModal.vue'
 import AuthPageSkeleton from '@/components/ui/AuthPageSkeleton.vue'
-import { useVaultStore } from '@/composables/useVaultStore'
+import { useFileOrganizer } from '@/composables/useFileOrganizer'
+import { useVaultStore, VAULT_PLANS, type VaultPlanId } from '@/composables/useVaultStore'
 import { api, ApiError, USE_BACKEND } from '@/services/api'
 import { requestGoogleAccessToken } from '@/utils/googleAuth'
 
@@ -49,13 +60,25 @@ const props = withDefaults(
 const router = useRouter()
 const {
   pendingGoogleSignup,
+  isOfflineMode,
   triggerVaultOpening,
   registerWithBackend,
   verifyEmailWithBackend,
   loginWithGoogleBackend,
   completeGoogleSignupWithBackend,
   clearPendingGoogleSignup,
+  upgradePlan,
+  saveVaultLockSetting,
 } = useVaultStore()
+const {
+  isElectronApp,
+  isBrowserFsSupported,
+  isConnected: isLocalFolderConnected,
+  sourceFolderLabel: localFolderLabel,
+  organizerError,
+  connectDefaultDownloads,
+  pickFolderToOrganize,
+} = useFileOrganizer()
 const isRegistering = ref(false)
 const isGoogleLoading = ref(false)
 const isGoogleOnboarding = computed(() => Boolean(pendingGoogleSignup.value))
@@ -103,7 +126,7 @@ onBeforeUnmount(() => {
   if (skeletonTimer) clearTimeout(skeletonTimer)
 })
 
-type OnboardingStep = 1 | 2 | 3 | 4
+type OnboardingStep = 1 | 2 | 3 | 4 | 5
 
 const currentStep = ref<OnboardingStep>(1)
 const stepContainerRef = ref<HTMLElement | null>(null)
@@ -203,7 +226,94 @@ const stepLabels = [
   { num: 1, label: 'Account' },
   { num: 2, label: 'Details' },
   { num: 3, label: 'Best Picks' },
+  { num: 4, label: 'Storage & Plan' },
 ]
+
+// Step 4: Storage, Vault PIN & Plan Setup
+const localBrowserStorageConfirmed = ref(false)
+const enableCloudSync = ref(false)
+const enableVaultPin = ref(false)
+const vaultPin = ref('')
+const confirmVaultPin = ref('')
+const selectedPlanId = ref<VaultPlanId>('free')
+const isConnectingLocalFolder = ref(false)
+
+watch(vaultPin, (val) => {
+  const digits = val.replace(/\D/g, '').slice(0, 4)
+  if (digits !== val) vaultPin.value = digits
+})
+
+watch(confirmVaultPin, (val) => {
+  const digits = val.replace(/\D/g, '').slice(0, 4)
+  if (digits !== val) confirmVaultPin.value = digits
+})
+
+const vaultPinError = computed(() => {
+  if (!enableVaultPin.value) return null
+  if (confirmVaultPin.value.length > 0 && confirmVaultPin.value !== vaultPin.value) {
+    return 'PINs do not match.'
+  }
+  return null
+})
+
+const isVaultPinValid = computed(
+  () => !enableVaultPin.value || (/^\d{4}$/.test(vaultPin.value) && vaultPin.value === confirmVaultPin.value),
+)
+
+const canPickLocalFolder = computed(() => isElectronApp.value || isBrowserFsSupported.value)
+const isLocalStorageReady = computed(() =>
+  canPickLocalFolder.value ? isLocalFolderConnected.value : localBrowserStorageConfirmed.value,
+)
+
+const planCards = [
+  {
+    id: 'free' as VaultPlanId,
+    badge: 'Starter',
+    icon: Zap,
+    highlights: ['Local-First AI Engine', '250 MB Cloud Sync', 'Up to 2 devices'],
+  },
+  {
+    id: 'plus' as VaultPlanId,
+    badge: 'Popular',
+    icon: Sparkles,
+    highlights: ['Cloud Smart AI Boost', '5 GB Cloud Sync', 'Unlimited devices'],
+  },
+  {
+    id: 'max' as VaultPlanId,
+    badge: 'Power',
+    icon: Crown,
+    highlights: ['Cloud Smart AI + Vision', '20 GB Cloud Sync', '30-day version history'],
+  },
+]
+
+async function handleConnectLocalDownloads() {
+  stepError.value = null
+  isConnectingLocalFolder.value = true
+  try {
+    await connectDefaultDownloads()
+  } finally {
+    isConnectingLocalFolder.value = false
+  }
+}
+
+async function handlePickLocalFolder() {
+  stepError.value = null
+  isConnectingLocalFolder.value = true
+  try {
+    await pickFolderToOrganize()
+  } finally {
+    isConnectingLocalFolder.value = false
+  }
+}
+
+function proceedToStorageStep() {
+  stepError.value = null
+  if (selectedCategoryIds.value.length === 0) {
+    stepError.value = 'Pick at least 1 category for your starter dashboard.'
+    return
+  }
+  currentStep.value = 4
+}
 
 watch(currentStep, async () => {
   stepError.value = null
@@ -334,6 +444,16 @@ async function finishOnboarding() {
     stepError.value = 'Pick at least 1 category for your starter dashboard.'
     return
   }
+  if (!isLocalStorageReady.value) {
+    stepError.value = canPickLocalFolder.value
+      ? 'Please connect your Local Files folder to continue — local-first storage is required.'
+      : 'Please confirm on-device local storage to continue.'
+    return
+  }
+  if (enableVaultPin.value && !isVaultPinValid.value) {
+    stepError.value = 'Enter and confirm a matching 4-digit numeric Vault PIN, or turn Vault PIN off.'
+    return
+  }
 
   const deviceLabelMap: Record<typeof primaryDevice.value, string> = {
     android: 'Android',
@@ -390,12 +510,31 @@ async function finishOnboarding() {
     isRegistering.value = false
   }
 
+  // Apply user's Cloud Sync preference (optional), Vault PIN (optional), and chosen Plan
+  isOfflineMode.value = !enableCloudSync.value
+  if (isEmailVerified.value) {
+    if (selectedPlanId.value !== 'free') {
+      upgradePlan(selectedPlanId.value)
+    }
+    if (enableVaultPin.value && /^\d{4}$/.test(vaultPin.value)) {
+      try {
+        await saveVaultLockSetting(true, vaultPin.value)
+      } catch {
+        // User can also update PIN anytime in Settings
+      }
+    }
+  }
+
   const profile = {
     email: email.value.trim(),
     displayName: displayName.value.trim(),
     primaryDevice: deviceLabelMap[primaryDevice.value],
     resurfacingFrequency: cadenceLabelMap[resurfacingFrequency.value],
     bestPicks,
+    localFolder: localFolderLabel.value || 'Browser Local Vault',
+    cloudSyncEnabled: enableCloudSync.value,
+    vaultPinEnabled: enableVaultPin.value,
+    planId: selectedPlanId.value,
     completedAt: new Date().toISOString(),
   }
 
@@ -405,7 +544,7 @@ async function finishOnboarding() {
     // Ignore storage errors
   }
 
-  currentStep.value = 4
+  currentStep.value = 5
 }
 
 async function handleVerifyEmailCode() {
@@ -421,6 +560,17 @@ async function handleVerifyEmailCode() {
     await verifyEmailWithBackend(email.value.trim(), code)
     isEmailVerified.value = true
     resendInfo.value = null
+    // Persist chosen plan & optional Vault PIN now that the account is verified & authenticated
+    if (selectedPlanId.value !== 'free') {
+      upgradePlan(selectedPlanId.value)
+    }
+    if (enableVaultPin.value && /^\d{4}$/.test(vaultPin.value)) {
+      try {
+        await saveVaultLockSetting(true, vaultPin.value)
+      } catch {
+        // Ignore non-fatal PIN error after verification
+      }
+    }
   } catch (err) {
     verificationError.value =
       err instanceof ApiError ? err.message : 'Invalid or expired verification code.'
@@ -505,8 +655,8 @@ function handleModalSignIn(account: string) {
     <main class="relative z-10 mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <div>
         <div class="py-2 sm:py-4">
-          <!-- Stepper (Steps 1-3) -->
-          <div v-if="currentStep < 4" class="mb-7 flex items-center gap-2 sm:gap-3">
+          <!-- Stepper (Steps 1-4) -->
+          <div v-if="currentStep < 5" class="mb-7 flex items-center gap-2 sm:gap-3">
             <template v-for="(step, idx) in stepLabels" :key="step.num">
               <div class="flex items-center gap-2">
                 <span
@@ -1013,6 +1163,345 @@ function handleModalSignIn(account: string) {
                   <span>Back</span>
                 </BaseButton>
 
+                <BaseButton variant="primary" size="md" sheen @click="proceedToStorageStep">
+                  <span class="relative">Storage &amp; Plan</span>
+                  <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </BaseButton>
+              </div>
+            </div>
+
+            <!-- ==================== STEP 4: STORAGE, CLOUD SYNC & PLAN ==================== -->
+            <div v-else-if="currentStep === 4" class="space-y-6">
+              <div>
+                <h1 class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                  Connect storage &amp; pick a plan
+                </h1>
+                <p class="mt-1 text-sm text-slate-500">
+                  Link your local files first so your Vault works offline right away. Cloud sync is optional.
+                </p>
+              </div>
+
+              <!-- 1. Connect Local Files (REQUIRED) -->
+              <section
+                class="rounded-2xl border p-5 transition-all"
+                :class="
+                  isLocalStorageReady
+                    ? 'border-emerald-300/90 bg-emerald-50/45 shadow-2xs'
+                    : 'border-indigo-200/90 bg-white shadow-[0_12px_30px_-18px_rgba(79,70,229,0.28)]'
+                "
+              >
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="flex items-start gap-3">
+                    <span
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                      :class="
+                        isLocalStorageReady
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-gradient-to-br from-brand-deep to-brand-purple text-white'
+                      "
+                    >
+                      <FolderCheck v-if="isLocalStorageReady" class="h-5 w-5" />
+                      <FolderSync v-else class="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-extrabold text-slate-950">Connect Local Files</h2>
+                        <span
+                          class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                          :class="
+                            isLocalStorageReady
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-rose-100 text-rose-700'
+                          "
+                        >
+                          {{ isLocalStorageReady ? 'Connected' : 'Required' }}
+                        </span>
+                      </div>
+                      <p class="mt-0.5 text-xs text-slate-500">
+                        Organize downloads &amp; keep your Vault accessible offline on this device.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Connected Folder Pill -->
+                <div
+                  v-if="isLocalFolderConnected && localFolderLabel"
+                  class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 text-xs"
+                >
+                  <div class="flex min-w-0 items-center gap-2">
+                    <HardDrive class="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span class="truncate font-bold text-slate-800">{{ localFolderLabel }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="cursor-pointer text-[11px] font-bold text-brand-indigo hover:text-brand-deep"
+                    @click="handlePickLocalFolder"
+                  >
+                    Change folder
+                  </button>
+                </div>
+
+                <!-- Folder Picker Actions (Electron / Chromium) -->
+                <div v-else-if="canPickLocalFolder" class="mt-4 flex flex-wrap items-center gap-2.5">
+                  <BaseButton
+                    v-if="isElectronApp"
+                    variant="primary"
+                    size="sm"
+                    :loading="isConnectingLocalFolder"
+                    @click="handleConnectLocalDownloads"
+                  >
+                    <FolderSync class="h-3.5 w-3.5" />
+                    <span>Connect Downloads Folder</span>
+                  </BaseButton>
+                  <BaseButton
+                    :variant="isElectronApp ? 'secondary' : 'primary'"
+                    size="sm"
+                    :loading="isConnectingLocalFolder"
+                    @click="handlePickLocalFolder"
+                  >
+                    <FolderSync class="h-3.5 w-3.5" />
+                    <span>{{ isElectronApp ? 'Choose Another Folder' : 'Connect Local Folder' }}</span>
+                  </BaseButton>
+                </div>
+
+                <!-- Browser Fallback (Safari / Firefox / Mobile) -->
+                <label
+                  v-else
+                  class="mt-4 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+                >
+                  <input
+                    v-model="localBrowserStorageConfirmed"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-slate-300 text-brand-indigo accent-brand-indigo"
+                  />
+                  <span>Use on-device browser local storage (offline-first)</span>
+                </label>
+
+                <p
+                  v-if="organizerError"
+                  class="mt-2.5 text-xs font-semibold text-amber-700"
+                >
+                  {{ organizerError }}
+                </p>
+              </section>
+
+              <!-- 2. Cloud Sync Toggle (OPTIONAL) -->
+              <section
+                class="flex items-center justify-between gap-4 rounded-2xl border p-5 transition-all"
+                :class="
+                  enableCloudSync
+                    ? 'border-indigo-200 bg-indigo-50/40'
+                    : 'border-slate-200/90 bg-white/80'
+                "
+              >
+                <div class="flex items-start gap-3">
+                  <span
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors"
+                    :class="
+                      enableCloudSync
+                        ? 'bg-brand-indigo text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    "
+                  >
+                    <Cloud v-if="enableCloudSync" class="h-5 w-5" />
+                    <WifiOff v-else class="h-5 w-5" />
+                  </span>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h2 class="text-sm font-extrabold text-slate-950">Cloud Sync</h2>
+                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        Optional
+                      </span>
+                    </div>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                      {{
+                        enableCloudSync
+                          ? 'Sync your memories across devices when online.'
+                          : 'Stay 100% local on this device — you can turn Cloud Sync on anytime.'
+                      }}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="enableCloudSync"
+                  aria-label="Toggle Cloud Sync"
+                  class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200"
+                  :class="enableCloudSync ? 'bg-brand-indigo' : 'bg-slate-300'"
+                  @click="enableCloudSync = !enableCloudSync"
+                >
+                  <span
+                    class="inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform duration-200"
+                    :class="enableCloudSync ? 'translate-x-5.5' : 'translate-x-1'"
+                  />
+                </button>
+              </section>
+
+              <!-- 3. Vault MPIN Lock (OPTIONAL) -->
+              <section
+                class="rounded-2xl border p-5 transition-all"
+                :class="
+                  enableVaultPin
+                    ? 'border-indigo-200 bg-indigo-50/40'
+                    : 'border-slate-200/90 bg-white/80'
+                "
+              >
+                <div class="flex items-center justify-between gap-4">
+                  <div class="flex items-start gap-3">
+                    <span
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors"
+                      :class="
+                        enableVaultPin
+                          ? 'bg-brand-indigo text-white'
+                          : 'bg-slate-100 text-slate-500'
+                      "
+                    >
+                      <ShieldCheck v-if="enableVaultPin" class="h-5 w-5" />
+                      <Lock v-else class="h-5 w-5" />
+                    </span>
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-extrabold text-slate-950">Vault MPIN Lock</h2>
+                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                          Optional
+                        </span>
+                      </div>
+                      <p class="mt-0.5 text-xs text-slate-500">
+                        {{
+                          enableVaultPin
+                            ? 'Require a 4-digit numeric PIN whenever you open your Vault.'
+                            : 'Skip for instant access, or enable a 4-digit PIN for extra privacy.'
+                        }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="enableVaultPin"
+                    aria-label="Toggle Vault MPIN Lock"
+                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200"
+                    :class="enableVaultPin ? 'bg-brand-indigo' : 'bg-slate-300'"
+                    @click="enableVaultPin = !enableVaultPin"
+                  >
+                    <span
+                      class="inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform duration-200"
+                      :class="enableVaultPin ? 'translate-x-5.5' : 'translate-x-1'"
+                    />
+                  </button>
+                </div>
+
+                <div v-if="enableVaultPin" class="mt-4 grid gap-4 border-t border-indigo-200/60 pt-4 sm:grid-cols-2">
+                  <BaseInput
+                    id="onboarding-vault-pin"
+                    v-model="vaultPin"
+                    label="4-Digit Vault PIN"
+                    type="password"
+                    inputmode="numeric"
+                    :maxlength="4"
+                    :icon="KeyRound"
+                    required
+                  />
+                  <div>
+                    <BaseInput
+                      id="onboarding-confirm-pin"
+                      v-model="confirmVaultPin"
+                      label="Confirm 4-Digit PIN"
+                      type="password"
+                      inputmode="numeric"
+                      :maxlength="4"
+                      :icon="KeyRound"
+                      :error="vaultPinError"
+                      required
+                    />
+                    <p
+                      v-if="/^\d{4}$/.test(vaultPin) && vaultPin === confirmVaultPin"
+                      class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600"
+                    >
+                      <Check class="h-3 w-3" />
+                      <span>4-digit PIN ready</span>
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 4. Plan Option (Free / Plus / Max) -->
+              <section>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold tracking-wide text-slate-500 uppercase">
+                    Choose Your Plan
+                  </span>
+                  <span class="text-[11px] font-medium text-slate-400">Change anytime in Settings</span>
+                </div>
+
+                <div class="mt-3 grid gap-3 sm:grid-cols-3">
+                  <button
+                    v-for="card in planCards"
+                    :key="card.id"
+                    type="button"
+                    class="group relative flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5"
+                    :class="
+                      selectedPlanId === card.id
+                        ? 'border-brand-indigo bg-white shadow-[0_14px_30px_-16px_rgba(79,70,229,0.42)] ring-2 ring-brand-indigo/15'
+                        : 'border-slate-200/90 bg-white/75 hover:border-slate-300 hover:bg-white'
+                    "
+                    @click="selectedPlanId = card.id"
+                  >
+                    <div class="flex w-full items-center justify-between gap-2">
+                      <span
+                        class="flex h-8 w-8 items-center justify-center rounded-xl"
+                        :class="
+                          selectedPlanId === card.id
+                            ? 'bg-gradient-to-br from-brand-deep to-brand-purple text-white'
+                            : 'bg-slate-100 text-slate-600'
+                        "
+                      >
+                        <component :is="card.icon" class="h-4 w-4" />
+                      </span>
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                        :class="
+                          card.id === 'plus'
+                            ? 'bg-indigo-100 text-brand-deep'
+                            : 'bg-slate-100 text-slate-500'
+                        "
+                      >
+                        {{ card.badge }}
+                      </span>
+                    </div>
+
+                    <p class="mt-3 text-sm font-extrabold text-slate-950">
+                      {{ VAULT_PLANS[card.id].name }}
+                    </p>
+                    <p class="mt-0.5 text-lg font-extrabold text-slate-900">
+                      {{ VAULT_PLANS[card.id].monthlyPrice }}
+                      <span class="text-[11px] font-medium text-slate-400">/mo</span>
+                    </p>
+
+                    <ul class="mt-3 space-y-1 text-[11px] text-slate-600">
+                      <li
+                        v-for="feat in card.highlights"
+                        :key="feat"
+                        class="flex items-center gap-1.5"
+                      >
+                        <Check class="h-3 w-3 shrink-0 text-emerald-500" />
+                        <span>{{ feat }}</span>
+                      </li>
+                    </ul>
+                  </button>
+                </div>
+              </section>
+
+              <div class="flex items-center justify-between gap-3 border-t border-slate-200/70 pt-5">
+                <BaseButton variant="secondary" size="md" @click="currentStep = 3">
+                  <ArrowLeft class="h-4 w-4" />
+                  <span>Back</span>
+                </BaseButton>
+
                 <BaseButton
                   variant="primary"
                   size="md"
@@ -1029,7 +1518,7 @@ function handleModalSignIn(account: string) {
               </div>
             </div>
 
-            <!-- ==================== STEP 4: EMAIL AUTHORIZATION & COMPLETE ==================== -->
+            <!-- ==================== STEP 5: EMAIL AUTHORIZATION & COMPLETE ==================== -->
             <div v-else class="py-4 text-center">
               <!-- Email Verification Gate (required before accessing dashboard) -->
               <template v-if="!isEmailVerified">
@@ -1125,14 +1614,27 @@ function handleModalSignIn(account: string) {
                 </p>
 
               <div class="mt-6 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-5 text-left">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span>
-                    Device: <strong class="text-slate-800 uppercase">{{ primaryDevice }}</strong>
-                  </span>
-                  <span>
-                    Resurfacing:
-                    <strong class="text-slate-800 capitalize">{{ resurfacingFrequency }}</strong>
-                  </span>
+                <div class="grid grid-cols-2 gap-2.5 text-xs text-slate-500 sm:grid-cols-5">
+                  <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400">Device</span>
+                    <strong class="text-slate-800 uppercase">{{ primaryDevice }}</strong>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400">Local Files</span>
+                    <strong class="block truncate text-emerald-700">{{ localFolderLabel || 'Local Storage' }}</strong>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400">Cloud Sync</span>
+                    <strong class="text-slate-800">{{ enableCloudSync ? 'Enabled' : 'Local Only' }}</strong>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400">Vault PIN</span>
+                    <strong class="text-slate-800">{{ enableVaultPin ? '4-Digit PIN' : 'Off' }}</strong>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400">Plan</span>
+                    <strong class="text-brand-deep">{{ VAULT_PLANS[selectedPlanId].name }}</strong>
+                  </div>
                 </div>
 
                 <p class="mt-4 text-xs font-bold tracking-wide text-slate-400 uppercase">
