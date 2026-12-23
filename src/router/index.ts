@@ -11,6 +11,8 @@ import ConnectionsView from '@/pages/dashboard/ConnectionsView.vue'
 import ResurfacingView from '@/pages/dashboard/ResurfacingView.vue'
 import SettingsView from '@/pages/dashboard/SettingsView.vue'
 import VaultBookView from '@/pages/dashboard/VaultBookView.vue'
+import LocalFilesMonitorView from '@/pages/dashboard/LocalFilesMonitorView.vue'
+import ComputerExplorerView from '@/pages/dashboard/ComputerExplorerView.vue'
 import { isGuestModeActive } from '@/composables/useVaultStore'
 import { api, getAuthToken, setAuthToken, USE_BACKEND } from '@/services/api'
 
@@ -79,6 +81,16 @@ const router = createRouter({
           path: 'settings',
           name: 'dashboard-settings',
           component: SettingsView,
+        },
+        {
+          path: 'local-files',
+          name: 'dashboard-local-files',
+          component: LocalFilesMonitorView,
+        },
+        {
+          path: 'my-computer',
+          name: 'dashboard-my-computer',
+          component: ComputerExplorerView,
         },
         {
           path: 'book',
