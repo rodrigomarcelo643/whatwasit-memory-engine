@@ -183,7 +183,7 @@ function goToForgotPassword() {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6"
+      class="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="signin-modal-title"
@@ -195,53 +195,53 @@ function goToForgotPassword() {
         @click="emit('close')"
       />
 
-      <!-- Modal Panel -->
+      <!-- Modal Panel (Wide, height-limited & mobile-responsive) -->
       <div
         ref="panelRef"
-        class="relative z-10 w-full max-w-[520px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(15,23,42,0.45)]"
+        class="relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[580px] flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(15,23,42,0.45)] sm:max-h-[90dvh]"
       >
         <!-- Subtle pale gray short center bar -->
         <div
           aria-hidden="true"
-          class="mx-auto mt-3.5 h-1 w-12 rounded-full bg-slate-200/90"
+          class="mx-auto mt-2.5 h-1 w-12 shrink-0 rounded-full bg-slate-200/90"
         />
 
         <!-- Close Button -->
         <button
           type="button"
           aria-label="Close sign in dialog"
-          class="absolute top-4 right-4 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo/50"
+          class="absolute top-3.5 right-3.5 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo/50"
           @click="emit('close')"
         >
           <X class="h-4.5 w-4.5" />
         </button>
 
-        <div class="p-6 sm:p-8">
+        <div class="overflow-y-auto px-5 pt-4 pb-5 sm:px-9 sm:pt-5 sm:pb-6">
           <!-- Header -->
           <div class="flex flex-col items-center text-center">
             <img
               :src="mainLogo"
               alt="WhatWasIT? logo"
-              class="h-12 w-12 rounded-2xl object-contain shadow-[0_8px_20px_-6px_rgba(37,99,235,0.35)]"
+              class="h-10 w-10 rounded-xl object-contain shadow-[0_8px_20px_-6px_rgba(37,99,235,0.35)]"
             />
             <h2
               id="signin-modal-title"
-              class="font-display mt-3.5 text-2xl font-extrabold tracking-tight text-slate-950"
+              class="font-display mt-2.5 text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl"
             >
               Sign in to <span class="brand-gradient-text">WhatWasIT?</span>
             </h2>
-            <p class="mt-1 text-xs font-medium text-slate-500">
-              Sync your Memory Vault & access cloud backup anywhere.
+            <p class="mt-0.5 text-xs font-medium text-slate-500">
+              Sync your Memory Vault &amp; access cloud backup anywhere.
             </p>
           </div>
 
           <!-- Success State -->
           <div
             v-if="isSuccess"
-            class="my-8 flex flex-col items-center justify-center rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-6 text-center"
+            class="my-6 flex flex-col items-center justify-center rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-5 text-center"
           >
-            <CheckCircle2 class="h-10 w-10 text-emerald-600" />
-            <p class="font-display mt-3 text-base font-bold text-slate-900">
+            <CheckCircle2 class="h-9 w-9 text-emerald-600" />
+            <p class="font-display mt-2.5 text-base font-bold text-slate-900">
               Welcome back!
             </p>
             <p class="mt-1 text-xs text-slate-600">
@@ -254,13 +254,13 @@ function goToForgotPassword() {
             <!-- Google Quick Sign-In -->
             <BaseButton
               variant="secondary"
-              size="lg"
+              size="md"
               full-width
-              class="mt-6"
+              class="mt-4"
               :loading="isGoogleSubmitting"
               @click="handleGoogleSignIn"
             >
-              <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" aria-hidden="true">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#4285F4"
                   d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
@@ -282,7 +282,7 @@ function goToForgotPassword() {
             </BaseButton>
 
             <!-- Divider -->
-            <div class="my-5 flex items-center gap-3">
+            <div class="my-3.5 flex items-center gap-3">
               <span class="h-px flex-1 bg-slate-200/80" />
               <span class="text-[11px] font-semibold text-slate-400">or with email</span>
               <span class="h-px flex-1 bg-slate-200/80" />
@@ -292,12 +292,12 @@ function goToForgotPassword() {
             <div
               v-if="formError"
               role="alert"
-              class="mb-4 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+              class="mb-3 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2 text-xs font-semibold text-rose-700"
             >
               {{ formError }}
             </div>
 
-            <form class="space-y-6" novalidate @submit.prevent="handleSubmit">
+            <form class="space-y-4" novalidate @submit.prevent="handleSubmit">
               <BaseInput
                 id="signin-email"
                 ref="emailInputRef"
@@ -320,7 +320,7 @@ function goToForgotPassword() {
               />
 
               <!-- Remember Me + Forgot Password -->
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 select-none">
                   <input
                     v-model="rememberMe"
@@ -343,7 +343,7 @@ function goToForgotPassword() {
               <BaseButton
                 type="submit"
                 variant="primary"
-                size="lg"
+                size="md"
                 full-width
                 sheen
                 :loading="isSubmitting"
@@ -357,7 +357,7 @@ function goToForgotPassword() {
             </form>
 
             <!-- Divider -->
-            <div class="my-4 flex items-center gap-3">
+            <div class="my-3 flex items-center gap-3">
               <span class="h-px flex-1 bg-slate-200/80" />
               <span class="text-[11px] font-semibold text-slate-400">or</span>
               <span class="h-px flex-1 bg-slate-200/80" />
@@ -368,21 +368,21 @@ function goToForgotPassword() {
               <BaseButton
                 type="button"
                 variant="ghost"
-                size="md"
+                size="sm"
                 full-width
                 class="border border-dashed border-slate-200/90 bg-slate-50/70 hover:border-brand-indigo/40 hover:bg-indigo-50/40"
                 @click="handleGuestSignIn"
               >
                 <HardDrive class="h-4 w-4 text-brand-indigo" />
-                <span>Continue as Guest (Local Offline Only)</span>
+                <span>Continue as Guest (Local Only)</span>
               </BaseButton>
-              <p class="mt-1.5 text-center text-[11px] text-slate-400">
-                All memories save locally on this device. Sign in anytime later to sync to cloud.
+              <p class="mt-1 text-center text-[11px] text-slate-400">
+                Saves locally on this device. Sign in anytime later to sync.
               </p>
             </div>
 
             <!-- Switch to Sign Up -->
-            <div class="mt-5 border-t border-slate-100 pt-4 text-center">
+            <div class="mt-3.5 border-t border-slate-100 pt-3 text-center">
               <p class="text-xs text-slate-600">
                 Don't have an account?
                 <button
