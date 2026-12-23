@@ -22,6 +22,57 @@ interface ElectronScreenshotPayload {
   sizeKb: number
 }
 
+interface ElectronOrganizedFileRecord {
+  id: string
+  originalName: string
+  organizedName: string
+  category: string
+  monthFolder: string
+  dayPrefix: string
+  relativePath: string
+  fullPath?: string
+  sizeBytes: number
+  ext: string
+  organizedAt: string
+}
+
+interface ElectronOrganizerState {
+  sourceDir: string | null
+  outputDir: string | null
+  autoWatch: boolean
+  files: ElectronOrganizedFileRecord[]
+}
+
+interface ElectronExplorerRoot {
+  id: string
+  label: string
+  path: string
+  kind: 'quick' | 'drive'
+}
+
+interface ElectronExplorerEntry {
+  name: string
+  path: string
+  isDirectory: boolean
+  sizeBytes: number
+  modifiedMs: number
+  ext: string
+}
+
+interface ElectronExplorerListResult {
+  error: string | null
+  path: string
+  parentPath: string | null
+  entries: ElectronExplorerEntry[]
+}
+
+interface ElectronExplorerPreview {
+  kind: 'image' | 'text' | 'meta'
+  dataUrl?: string
+  text?: string
+  truncated?: boolean
+}
+
 interface Window {
   whatwasitElectron?: {
     isElectron: boolean
@@ -30,5 +81,23 @@ interface Window {
     onOpenCapturedModal: (cb: (payload: ElectronScreenshotPayload) => void) => () => void
     onOpenQuickCapture: (cb: () => void) => () => void
     setAutoWatch: (enabled: boolean) => Promise<boolean>
+    organizerConnectDownloads: () => Promise<ElectronOrganizerState>
+    organizerPickFolder: () => Promise<ElectronOrganizerState | null>
+    organizerScanNow: () => Promise<{
+      movedCount: number
+      moved: ElectronOrganizedFileRecord[]
+      files: ElectronOrganizedFileRecord[]
+    }>
+    organizerListFiles: () => Promise<ElectronOrganizerState>
+    organizerSetWatch: (enabled: boolean) => Promise<{ autoWatch: boolean }>
+    organizerOpenPath: (targetPath: string) => Promise<boolean>
+    onFileOrganized: (cb: (record: ElectronOrganizedFileRecord) => void) => () => void
+    fsExplorerGetStatus?: () => Promise<{ granted: boolean; roots: ElectronExplorerRoot[] }>
+    fsExplorerGrantPermission?: () => Promise<{ granted: boolean; roots: ElectronExplorerRoot[] }>
+    fsExplorerRevokePermission?: () => Promise<{ granted: boolean; roots: ElectronExplorerRoot[] }>
+    fsExplorerListDir?: (dirPath?: string) => Promise<ElectronExplorerListResult>
+    fsExplorerReadPreview?: (filePath: string) => Promise<ElectronExplorerPreview | null>
+    fsExplorerOpenItem?: (targetPath: string) => Promise<boolean>
+    fsExplorerRevealItem?: (targetPath: string) => Promise<boolean>
   }
 }
