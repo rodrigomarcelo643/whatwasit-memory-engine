@@ -19,4 +19,26 @@ contextBridge.exposeInMainWorld('whatwasitElectron', {
     return () => ipcRenderer.removeListener('desktop:open-quick-capture', handler)
   },
   setAutoWatch: (enabled) => ipcRenderer.invoke('desktop:set-auto-watch', Boolean(enabled)),
+
+  // Local File Organizer & Monitor APIs
+  organizerConnectDownloads: () => ipcRenderer.invoke('organizer:connect-downloads'),
+  organizerPickFolder: () => ipcRenderer.invoke('organizer:pick-folder'),
+  organizerScanNow: () => ipcRenderer.invoke('organizer:scan-now'),
+  organizerListFiles: () => ipcRenderer.invoke('organizer:list-files'),
+  organizerSetWatch: (enabled) => ipcRenderer.invoke('organizer:set-watch', Boolean(enabled)),
+  organizerOpenPath: (targetPath) => ipcRenderer.invoke('organizer:open-path', targetPath),
+  onFileOrganized: (callback) => {
+    const handler = (_event, record) => callback(record)
+    ipcRenderer.on('organizer:file-organized', handler)
+    return () => ipcRenderer.removeListener('organizer:file-organized', handler)
+  },
+
+  // Strictly-Local Computer File Explorer APIs
+  fsExplorerGetStatus: () => ipcRenderer.invoke('fs-explorer:get-status'),
+  fsExplorerGrantPermission: () => ipcRenderer.invoke('fs-explorer:grant-permission'),
+  fsExplorerRevokePermission: () => ipcRenderer.invoke('fs-explorer:revoke-permission'),
+  fsExplorerListDir: (dirPath) => ipcRenderer.invoke('fs-explorer:list-dir', dirPath),
+  fsExplorerReadPreview: (filePath) => ipcRenderer.invoke('fs-explorer:read-preview', filePath),
+  fsExplorerOpenItem: (targetPath) => ipcRenderer.invoke('fs-explorer:open-item', targetPath),
+  fsExplorerRevealItem: (targetPath) => ipcRenderer.invoke('fs-explorer:reveal-item', targetPath),
 })
