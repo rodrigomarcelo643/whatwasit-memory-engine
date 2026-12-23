@@ -14,6 +14,8 @@ import {
   DoorOpen,
   EllipsisVertical,
   FolderKanban,
+  FolderSync,
+  HardDrive,
   Hash,
   LayoutGrid,
   Network,
@@ -103,6 +105,8 @@ const navItems = computed<SidebarNavItem[]>(() => [
   { to: '/dashboard/recall', label: 'Recall Search', icon: Search, tourId: 'nav-recall' },
   { to: '/dashboard/collections', label: 'Collections', icon: FolderKanban, tourId: 'nav-collections' },
   { to: '/dashboard/connections', label: 'Connections', icon: Network, tourId: 'nav-connections' },
+  { to: '/dashboard/local-files', label: 'Device Files', icon: FolderSync, tourId: 'nav-local-files' },
+  { to: '/dashboard/my-computer', label: 'My Computer', icon: HardDrive, tourId: 'nav-my-computer' },
   { to: '/dashboard/resurfacing', label: 'Resurfacing', icon: BellRing, tourId: 'nav-resurfacing', badge: props.resurfacingCount },
 ])
 
