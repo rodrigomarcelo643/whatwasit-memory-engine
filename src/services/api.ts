@@ -517,4 +517,19 @@ export const api = {
       cloudUsedMb: number
       cloudQuotaMb: number
     }>('/sync/push', { method: 'POST', body: { memories } }),
+
+  // Cloud Smart AI Orchestrator (Vault Plus / Max)
+  aiOrchestrate: (data: {
+    prompt: string
+    image?: string
+    context: {
+      spaces: string[]
+      memories: Array<{ title: string; category: string; price?: string; notes: string; tags: string[] }>
+      organizedFiles: Array<{ name: string; category: string; month: string }>
+    }
+  }) =>
+    request<{ mode: string; planId: string; reply: string }>('/ai/orchestrate', {
+      method: 'POST',
+      body: data,
+    }),
 }
