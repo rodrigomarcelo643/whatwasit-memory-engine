@@ -10,6 +10,7 @@ import {
   Download,
   FolderKanban,
   FolderPlus,
+  FolderSync,
   GripVertical,
   HardDrive,
   Hash,
@@ -350,6 +351,52 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Follow the arrow-linked memory nodes in each thread, and click "Save as Collection" to turn any thread into a permanent Collection in one click.',
     tip: 'Add matching #tags when editing memories to auto-link them into new threads.',
     icon: Network,
+  },
+
+  // ==================== 6B. DEVICE FILES (LOCAL FILE ORGANIZER & MONITOR) ====================
+  {
+    id: 'nav-local-files',
+    route: '/dashboard/local-files',
+    target: '[data-tour="nav-local-files"]',
+    badge: 'Section 6 · Device Files',
+    title: 'Auto-Organize Device Downloads',
+    description:
+      'Connect your computer or Electron Desktop App to automatically sort downloaded PDFs, PNGs, JPGs, videos, and archives into dated category folders.',
+    tip: 'Use the Desktop App for 1-click root Downloads monitoring, or pick any subfolder in Chrome/Edge.',
+    icon: FolderSync,
+  },
+  {
+    id: 'local-files-connect',
+    route: '/dashboard/local-files',
+    target: '[data-tour="local-files-connect"]',
+    badge: 'Device Files · Live Connection',
+    title: 'Connect Folder & Toggle Auto-Organize',
+    description:
+      'Link your Downloads folder, turn on the Auto-Organize switch for real-time sorting, or click "Organize Now" to sort loose files into YYYY-MM / Category / YYYY-MM-DD_001_file folders.',
+    tip: 'Incomplete browser downloads (.crdownload / .part) are automatically skipped until finished.',
+    icon: FolderSync,
+  },
+  {
+    id: 'local-files-categories',
+    route: '/dashboard/local-files',
+    target: '[data-tour="local-files-categories"]',
+    badge: 'Device Files · Smart Categories',
+    title: 'Filter by File Category',
+    description:
+      'Click any category card (PDFs & Documents, Images & Screenshots, Videos & Audio, Archives & Installers, Other Files) to filter your organized device files instantly.',
+    tip: 'Click an active category card again to show all file types.',
+    icon: FolderKanban,
+  },
+  {
+    id: 'local-files-list',
+    route: '/dashboard/local-files',
+    target: '[data-tour="local-files-list"]',
+    badge: 'Device Files · Monitor & Vault Link',
+    title: 'Track Sequential Files & Add to Vault',
+    description:
+      'Search by filename or filter by YYYY-MM date, watch live auto-sorted activity on the right, and click "Add to Vault" on any file to save it into your Memory Vault.',
+    tip: 'In the Electron Desktop App, click the external icon to open any organized file directly on your PC.',
+    icon: HardDrive,
   },
 
   // ==================== 7. RESURFACING (TABS, SCHEDULE, SNOOZE, THROWBACKS) ====================
