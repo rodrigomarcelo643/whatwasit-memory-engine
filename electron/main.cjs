@@ -2,6 +2,7 @@ const {
   app,
   BrowserWindow,
   clipboard,
+  dialog,
   globalShortcut,
   ipcMain,
   Menu,
@@ -11,6 +12,7 @@ const {
   Tray,
 } = require('electron')
 const crypto = require('node:crypto')
+const fs = require('node:fs')
 const path = require('node:path')
 
 const isDev = Boolean(process.env.ELECTRON_START_URL)
@@ -20,6 +22,268 @@ let isQuitting = false
 let clipboardWatchActive = true
 let lastImageHash = ''
 let clipboardTimer = null
+
+// ==================== Native Local File Organizer (Downloads -> Categorized + Dated Folders) ====================
+let organizerSourceDir = null
+let organizerOutputDir = null
+let organizerWatcher = null
+let organizerAutoWatch = false
+const organizerEvents = []
+
+function getOrganizerConfigPath() {
+  return path.join(app.getPath('userData'), 'organizer-config.json')
+}
+
+function saveOrganizerConfig() {
+  try {
+    fs.writeFileSync(
+      getOrganizerConfigPath(),
+      JSON.stringify({
+        sourceDir: organizerSourceDir,
+        outputDir: organizerOutputDir,
+        autoWatch: organizerAutoWatch,
+      }),
+      'utf8',
+    )
+  } catch {
+    // Ignore
+  }
+}
+
+function loadOrganizerConfig() {
+  try {
+    const cfgPath = getOrganizerConfigPath()
+    if (!fs.existsSync(cfgPath)) return
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'))
+    if (parsed.sourceDir && fs.existsSync(parsed.sourceDir)) {
+      organizerSourceDir = parsed.sourceDir
+      organizerOutputDir = parsed.outputDir || path.join(parsed.sourceDir, 'WhatWasIT-Organized')
+      fs.mkdirSync(organizerOutputDir, { recursive: true })
+      if (parsed.autoWatch) {
+        startNodeFolderWatcher()
+      }
+    }
+  } catch {
+    // Ignore malformed config
+  }
+}
+
+const FILE_CATEGORY_MAP = {
+  // PDFs & Documents
+  pdf: 'PDFs & Documents',
+  doc: 'PDFs & Documents',
+  docx: 'PDFs & Documents',
+  xls: 'PDFs & Documents',
+  xlsx: 'PDFs & Documents',
+  ppt: 'PDFs & Documents',
+  pptx: 'PDFs & Documents',
+  txt: 'PDFs & Documents',
+  csv: 'PDFs & Documents',
+  md: 'PDFs & Documents',
+  // Images & Screenshots
+  png: 'Images & Screenshots',
+  jpg: 'Images & Screenshots',
+  jpeg: 'Images & Screenshots',
+  webp: 'Images & Screenshots',
+  gif: 'Images & Screenshots',
+  svg: 'Images & Screenshots',
+  bmp: 'Images & Screenshots',
+  heic: 'Images & Screenshots',
+  // Videos & Audio
+  mp4: 'Videos & Audio',
+  mov: 'Videos & Audio',
+  mkv: 'Videos & Audio',
+  webm: 'Videos & Audio',
+  mp3: 'Videos & Audio',
+  wav: 'Videos & Audio',
+  m4a: 'Videos & Audio',
+  // Archives & Installers
+  zip: 'Archives & Installers',
+  rar: 'Archives & Installers',
+  '7z': 'Archives & Installers',
+  tar: 'Archives & Installers',
+  gz: 'Archives & Installers',
+  exe: 'Archives & Installers',
+  msi: 'Archives & Installers',
+  dmg: 'Archives & Installers',
+  deb: 'Archives & Installers',
+  apk: 'Archives & Installers',
+}
+
+function classifyExtension(fileName) {
+  const ext = path.extname(fileName).replace('.', '').toLowerCase()
+  return FILE_CATEGORY_MAP[ext] || 'Other Files'
+}
+
+function isTemporaryDownload(fileName) {
+  const lower = fileName.toLowerCase()
+  return (
+    lower.endsWith('.crdownload') ||
+    lower.endsWith('.part') ||
+    lower.endsWith('.tmp') ||
+    lower.endsWith('.download') ||
+    lower.startsWith('~$') ||
+    lower.startsWith('.')
+  )
+}
+
+function formatDateParts(ms) {
+  const d = new Date(ms || Date.now())
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return { monthFolder: `${yyyy}-${mm}`, dayPrefix: `${yyyy}-${mm}-${dd}` }
+}
+
+function nextSequencePrefix(targetDir, dayPrefix) {
+  let maxSeq = 0
+  if (fs.existsSync(targetDir)) {
+    for (const name of fs.readdirSync(targetDir)) {
+      const match = name.match(new RegExp(`^${dayPrefix}_(\\d{3})_`))
+      if (match) {
+        maxSeq = Math.max(maxSeq, Number(match[1]))
+      }
+    }
+  }
+  return String(maxSeq + 1).padStart(3, '0')
+}
+
+function organizeSingleFileInNode(filePath) {
+  if (!organizerOutputDir || !fs.existsSync(filePath)) return null
+  const stat = fs.statSync(filePath)
+  if (!stat.isFile()) return null
+
+  const baseName = path.basename(filePath)
+  if (isTemporaryDownload(baseName)) return null
+
+  const category = classifyExtension(baseName)
+  const { monthFolder, dayPrefix } = formatDateParts(stat.mtimeMs)
+  const destDir = path.join(organizerOutputDir, monthFolder, category)
+  fs.mkdirSync(destDir, { recursive: true })
+
+  // Preserve sequential date prefix without duplicating if already dated
+  const alreadyDated = /^\d{4}-\d{2}-\d{2}_\d{3}_/.test(baseName)
+  const finalName = alreadyDated ? baseName : `${dayPrefix}_${nextSequencePrefix(destDir, dayPrefix)}_${baseName}`
+  const destPath = path.join(destDir, finalName)
+
+  try {
+    fs.renameSync(filePath, destPath)
+  } catch {
+    fs.copyFileSync(filePath, destPath)
+    fs.unlinkSync(filePath)
+  }
+
+  const record = {
+    id: `org-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    originalName: baseName,
+    organizedName: finalName,
+    category,
+    monthFolder,
+    dayPrefix,
+    relativePath: `${monthFolder}/${category}/${finalName}`,
+    fullPath: destPath,
+    sizeBytes: stat.size,
+    ext: path.extname(baseName).replace('.', '').toLowerCase(),
+    organizedAt: new Date().toISOString(),
+  }
+
+  organizerEvents.unshift(record)
+  if (organizerEvents.length > 200) organizerEvents.pop()
+  mainWindow?.webContents.send('organizer:file-organized', record)
+  return record
+}
+
+function scanAndOrganizeAllInNode() {
+  if (!organizerSourceDir || !organizerOutputDir) return []
+  if (!fs.existsSync(organizerSourceDir)) return []
+  fs.mkdirSync(organizerOutputDir, { recursive: true })
+
+  const moved = []
+  for (const entry of fs.readdirSync(organizerSourceDir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const full = path.join(organizerSourceDir, entry.name)
+    try {
+      const rec = organizeSingleFileInNode(full)
+      if (rec) moved.push(rec)
+    } catch {
+      // Skip locked files currently being written
+    }
+  }
+  return moved
+}
+
+function listOrganizedTreeInNode() {
+  if (!organizerOutputDir || !fs.existsSync(organizerOutputDir)) return []
+  const items = []
+  for (const monthEntry of fs.readdirSync(organizerOutputDir, { withFileTypes: true })) {
+    if (!monthEntry.isDirectory()) continue
+    const monthPath = path.join(organizerOutputDir, monthEntry.name)
+    for (const catEntry of fs.readdirSync(monthPath, { withFileTypes: true })) {
+      if (!catEntry.isDirectory()) continue
+      const catPath = path.join(monthPath, catEntry.name)
+      for (const fileEntry of fs.readdirSync(catPath, { withFileTypes: true })) {
+        if (!fileEntry.isFile()) continue
+        const fullPath = path.join(catPath, fileEntry.name)
+        const stat = fs.statSync(fullPath)
+        items.push({
+          id: `${monthEntry.name}-${catEntry.name}-${fileEntry.name}`,
+          originalName: fileEntry.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
+          organizedName: fileEntry.name,
+          category: catEntry.name,
+          monthFolder: monthEntry.name,
+          dayPrefix: fileEntry.name.slice(0, 10),
+          relativePath: `${monthEntry.name}/${catEntry.name}/${fileEntry.name}`,
+          fullPath,
+          sizeBytes: stat.size,
+          ext: path.extname(fileEntry.name).replace('.', '').toLowerCase(),
+          organizedAt: new Date(stat.mtimeMs).toISOString(),
+        })
+      }
+    }
+  }
+  return items.sort((a, b) => b.organizedAt.localeCompare(a.organizedAt))
+}
+
+function startNodeFolderWatcher() {
+  stopNodeFolderWatcher()
+  if (!organizerSourceDir || !fs.existsSync(organizerSourceDir)) return
+  organizerAutoWatch = true
+  try {
+    organizerWatcher = fs.watch(organizerSourceDir, (_eventType, fileName) => {
+      if (!organizerAutoWatch || !fileName || isTemporaryDownload(fileName)) return
+      const fullPath = path.join(organizerSourceDir, fileName)
+      // Wait briefly so browser finishes flushing the download
+      setTimeout(() => {
+        try {
+          const rec = organizeSingleFileInNode(fullPath)
+          if (rec && Notification.isSupported()) {
+            new Notification({
+              title: 'WhatWasIT? — File Organized',
+              body: `${rec.originalName} → ${rec.monthFolder}/${rec.category}`,
+              icon: getAppIconPath(),
+            }).show()
+          }
+        } catch {
+          // Ignore locked file
+        }
+      }, 1400)
+    })
+  } catch {
+    organizerAutoWatch = false
+  }
+}
+
+function stopNodeFolderWatcher() {
+  organizerAutoWatch = false
+  if (organizerWatcher) {
+    try {
+      organizerWatcher.close()
+    } catch {
+      // Ignore
+    }
+    organizerWatcher = null
+  }
+}
 
 // Prevent multiple desktop instances
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
@@ -198,6 +462,7 @@ app.whenReady().then(() => {
   createMainWindow()
   createSystemTray()
   startOsClipboardWatcher()
+  loadOrganizerConfig()
 
   globalShortcut.register('CommandOrControl+Shift+V', () => {
     showAndFocusWindow()
@@ -207,6 +472,278 @@ app.whenReady().then(() => {
   ipcMain.handle('desktop:set-auto-watch', (_event, enabled) => {
     clipboardWatchActive = Boolean(enabled)
     return clipboardWatchActive
+  })
+
+  // Native File Organizer IPC handlers
+  ipcMain.handle('organizer:connect-downloads', async () => {
+    const downloadsPath = app.getPath('downloads')
+    organizerSourceDir = downloadsPath
+    organizerOutputDir = path.join(downloadsPath, 'WhatWasIT-Organized')
+    fs.mkdirSync(organizerOutputDir, { recursive: true })
+    saveOrganizerConfig()
+    return {
+      sourceDir: organizerSourceDir,
+      outputDir: organizerOutputDir,
+      autoWatch: organizerAutoWatch,
+      files: listOrganizedTreeInNode(),
+    }
+  })
+
+  ipcMain.handle('organizer:pick-folder', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select Folder to Monitor & Organize',
+      defaultPath: app.getPath('downloads'),
+      properties: ['openDirectory'],
+    })
+    if (res.canceled || res.filePaths.length === 0) return null
+    organizerSourceDir = res.filePaths[0]
+    organizerOutputDir = path.join(organizerSourceDir, 'WhatWasIT-Organized')
+    fs.mkdirSync(organizerOutputDir, { recursive: true })
+    saveOrganizerConfig()
+    return {
+      sourceDir: organizerSourceDir,
+      outputDir: organizerOutputDir,
+      autoWatch: organizerAutoWatch,
+      files: listOrganizedTreeInNode(),
+    }
+  })
+
+  ipcMain.handle('organizer:scan-now', async () => {
+    const moved = scanAndOrganizeAllInNode()
+    return {
+      movedCount: moved.length,
+      moved,
+      files: listOrganizedTreeInNode(),
+    }
+  })
+
+  ipcMain.handle('organizer:list-files', async () => {
+    return {
+      sourceDir: organizerSourceDir,
+      outputDir: organizerOutputDir,
+      autoWatch: organizerAutoWatch,
+      files: listOrganizedTreeInNode(),
+    }
+  })
+
+  ipcMain.handle('organizer:set-watch', async (_event, enabled) => {
+    if (enabled) startNodeFolderWatcher()
+    else stopNodeFolderWatcher()
+    saveOrganizerConfig()
+    return { autoWatch: organizerAutoWatch }
+  })
+
+  ipcMain.handle('organizer:open-path', async (_event, targetPath) => {
+    if (targetPath && fs.existsSync(targetPath)) {
+      await shell.openPath(targetPath)
+      return true
+    }
+    return false
+  })
+
+  // ==================== Strictly-Local Computer File Explorer IPC ====================
+  let computerExplorerGranted = false
+  const explorerConfigPath = () => path.join(app.getPath('userData'), 'computer-explorer-config.json')
+
+  function loadExplorerConfig() {
+    try {
+      const p = explorerConfigPath()
+      if (fs.existsSync(p)) {
+        const parsed = JSON.parse(fs.readFileSync(p, 'utf8'))
+        computerExplorerGranted = Boolean(parsed?.granted)
+      }
+    } catch {
+      computerExplorerGranted = false
+    }
+  }
+
+  function saveExplorerConfig() {
+    try {
+      fs.writeFileSync(explorerConfigPath(), JSON.stringify({ granted: computerExplorerGranted }, null, 2))
+    } catch {
+      // Ignore write errors
+    }
+  }
+
+  function getComputerRoots() {
+    const roots = []
+    const known = [
+      { id: 'home', label: 'Home', key: 'home', kind: 'quick' },
+      { id: 'desktop', label: 'Desktop', key: 'desktop', kind: 'quick' },
+      { id: 'documents', label: 'Documents', key: 'documents', kind: 'quick' },
+      { id: 'downloads', label: 'Downloads', key: 'downloads', kind: 'quick' },
+      { id: 'pictures', label: 'Pictures', key: 'pictures', kind: 'quick' },
+      { id: 'videos', label: 'Videos', key: 'videos', kind: 'quick' },
+      { id: 'music', label: 'Music', key: 'music', kind: 'quick' },
+    ]
+    for (const item of known) {
+      try {
+        const dirPath = app.getPath(item.key)
+        if (dirPath && fs.existsSync(dirPath)) {
+          roots.push({ id: item.id, label: item.label, path: dirPath, kind: item.kind })
+        }
+      } catch {
+        // Skip unavailable OS path
+      }
+    }
+
+    if (process.platform === 'win32') {
+      const letters = 'CDEFGHIJKLMNOPQRSTUVWXYZ'
+      for (const ch of letters) {
+        const drive = `${ch}:\\`
+        try {
+          if (fs.existsSync(drive)) {
+            roots.push({ id: `drive-${ch.toLowerCase()}`, label: `Local Disk (${ch}:)`, path: drive, kind: 'drive' })
+          }
+        } catch {
+          // Ignore unreadable drive
+        }
+      }
+    } else {
+      roots.push({ id: 'root-fs', label: 'Computer (/)', path: '/', kind: 'drive' })
+      if (process.platform === 'darwin' && fs.existsSync('/Volumes')) {
+        roots.push({ id: 'volumes', label: 'Volumes', path: '/Volumes', kind: 'drive' })
+      }
+    }
+
+    return roots
+  }
+
+  loadExplorerConfig()
+
+  ipcMain.handle('fs-explorer:get-status', async () => {
+    return {
+      granted: computerExplorerGranted,
+      roots: computerExplorerGranted ? getComputerRoots() : [],
+    }
+  })
+
+  ipcMain.handle('fs-explorer:grant-permission', async () => {
+    computerExplorerGranted = true
+    saveExplorerConfig()
+    return {
+      granted: true,
+      roots: getComputerRoots(),
+    }
+  })
+
+  ipcMain.handle('fs-explorer:revoke-permission', async () => {
+    computerExplorerGranted = false
+    saveExplorerConfig()
+    return {
+      granted: false,
+      roots: [],
+    }
+  })
+
+  ipcMain.handle('fs-explorer:list-dir', async (_event, targetDir) => {
+    if (!computerExplorerGranted) {
+      return { error: 'Permission not granted', path: targetDir || '', parentPath: null, entries: [] }
+    }
+    const resolved = path.resolve(targetDir || app.getPath('home'))
+    const entries = []
+    try {
+      const dirents = fs.readdirSync(resolved, { withFileTypes: true })
+      for (const d of dirents) {
+        if (entries.length >= 400) break
+        const fullPath = path.join(resolved, d.name)
+        let sizeBytes = 0
+        let modifiedMs = 0
+        let isDirectory = d.isDirectory()
+        try {
+          const stat = fs.statSync(fullPath)
+          isDirectory = stat.isDirectory()
+          sizeBytes = isDirectory ? 0 : stat.size
+          modifiedMs = stat.mtimeMs
+        } catch {
+          // Skip protected/locked OS entries cleanly
+          continue
+        }
+        const ext = isDirectory ? '' : path.extname(d.name).replace(/^\./, '').toLowerCase()
+        entries.push({
+          name: d.name,
+          path: fullPath,
+          isDirectory,
+          sizeBytes,
+          modifiedMs,
+          ext,
+        })
+      }
+    } catch (err) {
+      return {
+        error: err && err.message ? err.message : 'Unable to read folder',
+        path: resolved,
+        parentPath: path.dirname(resolved) !== resolved ? path.dirname(resolved) : null,
+        entries: [],
+      }
+    }
+
+    entries.sort((a, b) => {
+      if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    })
+
+    const parent = path.dirname(resolved)
+    return {
+      error: null,
+      path: resolved,
+      parentPath: parent !== resolved ? parent : null,
+      entries,
+    }
+  })
+
+  ipcMain.handle('fs-explorer:read-preview', async (_event, filePath) => {
+    if (!computerExplorerGranted || !filePath || !fs.existsSync(filePath)) {
+      return null
+    }
+    try {
+      const stat = fs.statSync(filePath)
+      if (stat.isDirectory()) return null
+      const ext = path.extname(filePath).replace(/^\./, '').toLowerCase()
+      const imageMimes = {
+        png: 'image/png',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        webp: 'image/webp',
+        gif: 'image/gif',
+        bmp: 'image/bmp',
+        svg: 'image/svg+xml',
+      }
+      if (imageMimes[ext] && stat.size <= 8 * 1024 * 1024) {
+        const buf = fs.readFileSync(filePath)
+        return {
+          kind: 'image',
+          dataUrl: `data:${imageMimes[ext]};base64,${buf.toString('base64')}`,
+        }
+      }
+      const textExts = new Set([
+        'txt', 'md', 'json', 'csv', 'log', 'xml', 'yml', 'yaml', 'ini',
+        'js', 'ts', 'tsx', 'jsx', 'vue', 'html', 'css', 'scss', 'php', 'py', 'sql', 'sh', 'bat', 'ps1',
+      ])
+      if (textExts.has(ext) && stat.size <= 512 * 1024) {
+        const raw = fs.readFileSync(filePath, 'utf8')
+        return {
+          kind: 'text',
+          text: raw.slice(0, 14000),
+          truncated: raw.length > 14000,
+        }
+      }
+      return { kind: 'meta' }
+    } catch {
+      return null
+    }
+  })
+
+  ipcMain.handle('fs-explorer:open-item', async (_event, targetPath) => {
+    if (!computerExplorerGranted || !targetPath || !fs.existsSync(targetPath)) return false
+    await shell.openPath(targetPath)
+    return true
+  })
+
+  ipcMain.handle('fs-explorer:reveal-item', async (_event, targetPath) => {
+    if (!computerExplorerGranted || !targetPath || !fs.existsSync(targetPath)) return false
+    shell.showItemInFolder(targetPath)
+    return true
   })
 
   app.on('activate', () => {
@@ -220,6 +757,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true
+  stopNodeFolderWatcher()
   if (clipboardTimer) {
     clearInterval(clipboardTimer)
     clipboardTimer = null
