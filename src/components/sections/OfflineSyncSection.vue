@@ -13,10 +13,32 @@ import {
 import BrandLogo from '@/components/navbar/BrandLogo.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { useScrollReveal } from '@/composables/useScrollReveal'
+import { usePwaInstall } from '@/composables/usePwaInstall'
+import { useToast } from '@/composables/useToast'
 import devLogo from '@/assets/logo/dev_logo.png'
 
 const sectionRef = ref<HTMLElement | null>(null)
 useScrollReveal(sectionRef, { staggerStep: 0.08 })
+
+const { canInstall, triggerInstall } = usePwaInstall()
+const toast = useToast()
+
+const DESKTOP_DOWNLOAD_URL =
+  'https://github.com/rodrigomarcelo643/whatwasit-memory-vault/releases/tag/desktop-latest'
+
+async function handlePlayStoreClick() {
+  if (canInstall.value) {
+    const outcome = await triggerInstall()
+    if (outcome === 'accepted') {
+      toast.success('WhatWasIT? installed on your device!')
+      return
+    }
+  }
+  toast.info(
+    'Google Play Store release is coming soon! On Android Chrome, tap Menu → Install app to get the offline app now.',
+    'Google Play · Coming Soon',
+  )
+}
 
 const emit = defineEmits<{
   (e: 'sign-up'): void
@@ -199,25 +221,84 @@ const capabilities: CapabilityRow[] = [
         </BaseButton>
       </div>
 
-      <!-- Compact Footer -->
-      <footer
-        class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-200/80 pt-8 md:flex-row"
-      >
-        <BrandLogo :show-tagline="false" />
+      <!-- Compact Footer with App Download Badges -->
+      <footer class="mt-12 border-t border-slate-200/80 pt-8">
+        <!-- App Download Row (Microsoft Windows + Google Play — classic store badges) -->
+        <div class="mb-7 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-2xs sm:flex-row">
+          <div class="text-center sm:text-left">
+            <p class="font-display text-sm font-extrabold text-slate-950">
+              Take WhatWasIT? Everywhere
+            </p>
+            <p class="mt-0.5 text-xs text-slate-500">
+              Download for Windows Desktop for native screenshot &amp; Downloads organizing, or get it on Android.
+            </p>
+          </div>
 
-        <p class="text-center text-xs font-medium text-slate-500">
-          WhatWasIT? — Save now. Find it whenever you need it.
-        </p>
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <!-- Microsoft / Windows Store-Style Badge -->
+            <a
+              :href="DESKTOP_DOWNLOAD_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex min-w-[178px] items-center gap-3 rounded-lg border border-slate-400/70 bg-black px-4 py-2 text-left text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-neutral-900 hover:shadow-md"
+            >
+              <svg class="h-7 w-7 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="2" width="9.2" height="9.2" fill="#F25022" />
+                <rect x="12.8" y="2" width="9.2" height="9.2" fill="#7FBA00" />
+                <rect x="2" y="12.8" width="9.2" height="9.2" fill="#00A4EF" />
+                <rect x="12.8" y="12.8" width="9.2" height="9.2" fill="#FFB900" />
+              </svg>
+              <div class="leading-none">
+                <span class="block text-[9px] font-semibold tracking-wider text-neutral-200 uppercase">
+                  Download for
+                </span>
+                <span class="mt-0.5 block text-[17px] font-semibold tracking-tight text-white">
+                  Desktop
+                </span>
+              </div>
+            </a>
 
-        <div class="inline-flex items-center gap-2">
-          <span class="text-xs font-medium text-slate-500">
-            Powered by
-          </span>
-          <img
-            :src="devLogo"
-            alt="MarDev"
-            class="h-6 w-auto object-contain"
-          />
+            <!-- Google Play Store-Style Badge -->
+            <button
+              type="button"
+              class="inline-flex min-w-[178px] cursor-pointer items-center gap-3 rounded-lg border border-slate-400/70 bg-black px-4 py-2 text-left text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-neutral-900 hover:shadow-md"
+              @click="handlePlayStoreClick"
+            >
+              <svg class="h-7 w-7 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#00D2FF" d="M3.6 2.4c-.3.3-.6.8-.6 1.5v16.2c0 .7.3 1.2.6 1.5l.1.1 9.1-9.1v-.2L3.7 2.3l-.1.1Z" />
+                <path fill="#00F076" d="m15.8 15.6-3-3v-.2l3-3 .1.1 3.6 2c1 .6 1 1.5 0 2.1l-3.6 2-.1 0Z" />
+                <path fill="#FF3A44" d="M15.9 15.5 12.8 12.4 3.6 21.6c.3.4.9.4 1.6 0l10.7-6.1Z" />
+                <path fill="#FFC900" d="M15.9 9.3 5.2 3.2c-.7-.4-1.3-.4-1.6 0l9.2 9.2 3.1-3.1Z" />
+              </svg>
+              <div class="leading-none">
+                <span class="block text-[9px] font-semibold tracking-wider text-neutral-200 uppercase">
+                  Get it on
+                </span>
+                <span class="mt-0.5 block text-[17px] font-semibold tracking-tight text-white">
+                  Google Play
+                </span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-between gap-4 md:flex-row">
+          <BrandLogo :show-tagline="false" />
+
+          <p class="text-center text-xs font-medium text-slate-500">
+            WhatWasIT? — Save now. Find it whenever you need it.
+          </p>
+
+          <div class="inline-flex items-center gap-2">
+            <span class="text-xs font-medium text-slate-500">
+              Powered by
+            </span>
+            <img
+              :src="devLogo"
+              alt="MarDev"
+              class="h-6 w-auto object-contain"
+            />
+          </div>
         </div>
       </footer>
     </div>
