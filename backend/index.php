@@ -19,6 +19,7 @@ require_once __DIR__ . '/routes/connections.php';
 require_once __DIR__ . '/routes/resurfacing.php';
 require_once __DIR__ . '/routes/books.php';
 require_once __DIR__ . '/routes/sync.php';
+require_once __DIR__ . '/routes/ai.php';
 
 applyCorsHeaders();
 applySecurityHeaders();
@@ -90,6 +91,7 @@ try {
         'resurfacing' => handleResurfacingRoutes($db, $method, $segments),
         'books' => handleBookRoutes($db, $method, $segments),
         'sync' => handleSyncRoutes($db, $method, $segments),
+        'ai' => handleAiRoutes($db, $method, $segments),
         default => jsonError('API route not found: /' . implode('/', $segments), 404),
     };
 } catch (PDOException $e) {
