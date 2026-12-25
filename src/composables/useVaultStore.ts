@@ -67,6 +67,7 @@ export interface VaultPlanInfo {
   quotaMb: number
   quotaLabel: string
   deviceLimitLabel: string
+  features: string[]
 }
 
 export const VAULT_PLANS: Record<VaultPlanId, VaultPlanInfo> = {
@@ -79,6 +80,13 @@ export const VAULT_PLANS: Record<VaultPlanId, VaultPlanInfo> = {
     quotaMb: 250,
     quotaLabel: '250 MB',
     deviceLimitLabel: 'Up to 2 devices',
+    features: [
+      'Unlimited local offline storage & Guest Mode',
+      'Local-First AI Assistant with Ctrl+V logging',
+      'Local Vault auto-organizer & My Computer explorer',
+      '4-digit Vault MPIN Lock & Memory Book compiler',
+      '250 MB free Cloud Sync across up to 2 devices',
+    ],
   },
   plus: {
     id: 'plus',
@@ -90,6 +98,13 @@ export const VAULT_PLANS: Record<VaultPlanId, VaultPlanInfo> = {
     quotaMb: 5 * 1024,
     quotaLabel: '5 GB',
     deviceLimitLabel: 'Unlimited devices',
+    features: [
+      'Everything in Free Vault',
+      'Cloud Smart AI Boost for deeper recall & summaries',
+      '5 GB Cloud Sync (~5,000 captures)',
+      'Unlimited synced devices (Desktop, Android, Web)',
+      'Original-quality photo & document backups',
+    ],
   },
   max: {
     id: 'max',
@@ -101,6 +116,13 @@ export const VAULT_PLANS: Record<VaultPlanId, VaultPlanInfo> = {
     quotaMb: 20 * 1024,
     quotaLabel: '20 GB',
     deviceLimitLabel: 'Unlimited devices + 30d history',
+    features: [
+      'Everything in Vault Plus',
+      'Cloud Smart AI + multimodal screenshot insights',
+      '20 GB Cloud Sync (~20,000 captures)',
+      '30-day version history & trash recovery',
+      'Priority sync, Memory Book exports & shared collections',
+    ],
   },
 }
 
