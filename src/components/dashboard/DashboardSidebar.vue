@@ -9,14 +9,12 @@ import {
   ChevronUp,
   ChevronsLeft,
   ChevronsRight,
-  Cloud,
   Crown,
   DoorOpen,
   EllipsisVertical,
   FolderKanban,
   FolderSync,
   HardDrive,
-  Hash,
   LayoutGrid,
   Network,
   Plus,
@@ -24,7 +22,6 @@ import {
   Search,
   SlidersHorizontal,
   Vault,
-  WifiOff,
   X,
   Zap,
 } from 'lucide-vue-next'
@@ -98,25 +95,93 @@ interface SidebarNavItem {
   badge?: number
 }
 
-const navItems = computed<SidebarNavItem[]>(() => [
-  { to: '/dashboard', label: 'Memory Library', icon: LayoutGrid, tourId: 'nav-library', badge: props.totalMemories },
-  { to: '/dashboard/vault-board', label: 'Vault Board', icon: Vault, tourId: 'nav-board' },
-  { to: '/dashboard/book', label: 'Memory Book', icon: BookOpen, tourId: 'nav-book' },
-  { to: '/dashboard/recall', label: 'Recall Search', icon: Search, tourId: 'nav-recall' },
-  { to: '/dashboard/collections', label: 'Collections', icon: FolderKanban, tourId: 'nav-collections' },
-  { to: '/dashboard/connections', label: 'Connections', icon: Network, tourId: 'nav-connections' },
-  { to: '/dashboard/local-files', label: 'Device Files', icon: FolderSync, tourId: 'nav-local-files' },
-  { to: '/dashboard/my-computer', label: 'My Computer', icon: HardDrive, tourId: 'nav-my-computer' },
-  { to: '/dashboard/resurfacing', label: 'Resurfacing', icon: BellRing, tourId: 'nav-resurfacing', badge: props.resurfacingCount },
+interface SidebarNavGroup {
+  id: string
+  label: string
+  items: SidebarNavItem[]
+}
+
+const navGroups = computed<SidebarNavGroup[]>(() => [
+  {
+    id: 'vault',
+    label: 'Vault',
+    items: [
+      {
+        to: '/dashboard',
+        label: 'Memory Library',
+        icon: LayoutGrid,
+        tourId: 'nav-library',
+        badge: props.totalMemories,
+      },
+      { to: '/dashboard/vault-board', label: 'Vault Board', icon: Vault, tourId: 'nav-board' },
+      { to: '/dashboard/book', label: 'Memory Book', icon: BookOpen, tourId: 'nav-book' },
+    ],
+  },
+  {
+    id: 'discover',
+    label: 'Discover',
+    items: [
+      { to: '/dashboard/recall', label: 'Recall Search', icon: Search, tourId: 'nav-recall' },
+      {
+        to: '/dashboard/collections',
+        label: 'Collections',
+        icon: FolderKanban,
+        tourId: 'nav-collections',
+      },
+      { to: '/dashboard/connections', label: 'Connections', icon: Network, tourId: 'nav-connections' },
+      {
+        to: '/dashboard/resurfacing',
+        label: 'Resurfacing',
+        icon: BellRing,
+        tourId: 'nav-resurfacing',
+        badge: props.resurfacingCount,
+      },
+    ],
+  },
+  {
+    id: 'local',
+    label: 'Local Device',
+    items: [
+      {
+        to: '/dashboard/local-files',
+        label: 'Local Vault',
+        icon: FolderSync,
+        tourId: 'nav-local-files',
+      },
+      {
+        to: '/dashboard/my-computer',
+        label: 'My Computer',
+        icon: HardDrive,
+        tourId: 'nav-my-computer',
+      },
+    ],
+  },
 ])
+
+const SPACE_BADGE_STYLES = [
+  'bg-indigo-100/90 text-indigo-700',
+  'bg-violet-100/90 text-violet-700',
+  'bg-emerald-100/90 text-emerald-700',
+  'bg-amber-100/90 text-amber-700',
+  'bg-rose-100/90 text-rose-700',
+  'bg-sky-100/90 text-sky-700',
+  'bg-teal-100/90 text-teal-700',
+  'bg-orange-100/90 text-orange-700',
+]
+
+function getSpaceBadgeClass(name: string): string {
+  let hash = 0
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0
+  }
+  return SPACE_BADGE_STYLES[hash % SPACE_BADGE_STYLES.length]!
+}
 
 const visibleSpaces = computed(() =>
   showAllSpaces.value ? props.spaces : props.spaces.slice(0, MAX_VISIBLE_SPACES),
 )
 
-const hiddenSpacesCount = computed(() =>
-  Math.max(0, props.spaces.length - MAX_VISIBLE_SPACES),
-)
+const hiddenSpacesCount = computed(() => Math.max(0, props.spaces.length - MAX_VISIBLE_SPACES))
 
 const userInitial = computed(() =>
   props.userName.trim() ? props.userName.trim().charAt(0).toUpperCase() : 'W',
@@ -153,7 +218,9 @@ function go(path: string) {
     class="fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/85 bg-white transition-all duration-300 lg:sticky lg:top-0 lg:z-30 lg:h-screen"
     :class="[
       isCompact ? 'lg:w-[76px]' : 'lg:w-[264px]',
-      mobileOpen ? 'w-[276px] translate-x-0 shadow-2xl' : 'w-[276px] -translate-x-full lg:translate-x-0',
+      mobileOpen
+        ? 'w-[276px] translate-x-0 shadow-2xl'
+        : 'w-[276px] -translate-x-full lg:translate-x-0',
     ]"
   >
     <!-- Single Desktop Expand / Collapse Handle on Sidebar Edge (no duplicate!) -->
@@ -243,81 +310,104 @@ function go(path: string) {
       </div>
     </div>
 
-    <!-- Navigation & Rebranded Vault Spaces -->
+    <!-- Categorized Navigation & Vault Spaces -->
     <div
-      class="flex-1 pt-4 pb-3"
+      class="flex-1 pt-3 pb-3"
       :class="isCompact ? 'overflow-visible px-2' : 'overflow-y-auto px-3'"
     >
-      <p
-        v-if="!isCompact"
-        class="mb-2.5 px-2.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase"
-      >
-        Workspace
-      </p>
-
       <nav
         aria-label="Vault features"
-        :class="isCompact ? 'flex flex-col items-center gap-1.5' : 'space-y-1'"
+        :class="isCompact ? 'flex flex-col items-center gap-2' : 'space-y-4'"
       >
-        <button
-          v-for="item in navItems"
-          :key="item.to"
-          :data-tour="item.tourId"
-          type="button"
-          class="group relative flex cursor-pointer items-center rounded-xl text-[13px] font-semibold transition-all duration-150"
-          :class="[
-            isNavActive(item.to)
-              ? 'bg-indigo-50/95 text-brand-deep ring-1 ring-indigo-200/80'
-              : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950',
-            isCompact ? 'h-10 w-10 justify-center p-0' : 'w-full gap-2.5 px-2.5 py-2',
-          ]"
-          @click="go(item.to)"
+        <div
+          v-for="(group, gIdx) in navGroups"
+          :key="group.id"
+          :class="isCompact ? 'flex flex-col items-center gap-1' : ''"
         >
-          <component
-            :is="item.icon"
-            class="h-4.5 w-4.5 shrink-0 transition-colors"
-            :class="
-              isNavActive(item.to)
-                ? 'text-brand-indigo'
-                : 'text-slate-400 group-hover:text-slate-700'
-            "
+          <!-- Subtle divider between groups when collapsed -->
+          <span
+            v-if="isCompact && gIdx > 0"
+            aria-hidden="true"
+            class="my-1 h-px w-6 rounded-full bg-slate-200/80"
           />
 
-          <span v-if="!isCompact" class="flex-1 truncate text-left">{{ item.label }}</span>
-
-          <span
-            v-if="!isCompact && item.badge !== undefined && item.badge > 0"
-            class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
-            :class="
-              isNavActive(item.to)
-                ? 'bg-brand-indigo text-white'
-                : 'bg-slate-100 text-slate-500'
-            "
+          <p
+            v-if="!isCompact"
+            class="mb-1.5 px-2.5 text-[10px] font-bold tracking-[0.16em] text-slate-400 uppercase"
           >
-            {{ item.badge }}
-          </span>
+            {{ group.label }}
+          </p>
 
-          <!-- Small dot badge on collapsed rail if item has count -->
-          <span
-            v-if="isCompact && item.badge && item.badge > 0"
-            class="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-brand-indigo"
-          />
-
-          <!-- Hover Tooltip when collapsed -->
-          <span
-            v-if="isCompact"
-            role="tooltip"
-            class="pointer-events-none absolute left-full z-50 ml-3.5 flex items-center gap-2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
-          >
-            <span>{{ item.label }}</span>
-            <span
-              v-if="item.badge !== undefined && item.badge > 0"
-              class="rounded-full bg-white/15 px-1.5 py-0.2 text-[10px] font-bold"
+          <div :class="isCompact ? 'flex flex-col items-center gap-1' : 'space-y-0.5 pl-2'">
+            <button
+              v-for="item in group.items"
+              :key="item.to"
+              :data-tour="item.tourId"
+              type="button"
+              class="group relative flex cursor-pointer items-center text-[13px] transition-all duration-150"
+              :class="[
+                isNavActive(item.to)
+                  ? isCompact
+                    ? 'rounded-xl bg-gradient-to-r from-indigo-50/90 to-transparent text-brand-deep font-bold'
+                    : 'border-l-2 border-brand-indigo rounded-r-xl bg-gradient-to-r from-indigo-50/90 via-indigo-50/40 to-transparent text-brand-deep font-bold'
+                  : isCompact
+                    ? 'rounded-xl text-slate-600 font-semibold hover:bg-slate-100/80 hover:text-slate-950'
+                    : 'border-l-2 border-transparent rounded-r-xl text-slate-600 font-semibold hover:bg-slate-100/70 hover:text-slate-950',
+                isCompact ? 'h-10 w-10 justify-center p-0' : 'w-full gap-2.5 px-2.5 py-1.5',
+              ]"
+              @click="go(item.to)"
             >
-              {{ item.badge }}
-            </span>
-          </span>
-        </button>
+              <!-- Minimal Left Accent Bar on Collapsed Rail -->
+              <span
+                v-if="isCompact && isNavActive(item.to)"
+                aria-hidden="true"
+                class="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-indigo"
+              />
+              <component
+                :is="item.icon"
+                class="h-4.5 w-4.5 shrink-0 transition-colors"
+                :class="
+                  isNavActive(item.to)
+                    ? 'text-brand-indigo'
+                    : 'text-slate-400 group-hover:text-slate-700'
+                "
+              />
+
+              <span v-if="!isCompact" class="flex-1 truncate text-left">{{ item.label }}</span>
+
+              <span
+                v-if="!isCompact && item.badge !== undefined && item.badge > 0"
+                class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                :class="
+                  isNavActive(item.to) ? 'bg-brand-indigo text-white' : 'bg-slate-100 text-slate-500'
+                "
+              >
+                {{ item.badge }}
+              </span>
+
+              <!-- Small dot badge on collapsed rail if item has count -->
+              <span
+                v-if="isCompact && item.badge && item.badge > 0"
+                class="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-brand-indigo"
+              />
+
+              <!-- Hover Tooltip when collapsed -->
+              <span
+                v-if="isCompact"
+                role="tooltip"
+                class="pointer-events-none absolute left-full z-50 ml-3.5 flex items-center gap-2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
+              >
+                <span>{{ item.label }}</span>
+                <span
+                  v-if="item.badge !== undefined && item.badge > 0"
+                  class="rounded-full bg-white/15 px-1.5 py-0.2 text-[10px] font-bold"
+                >
+                  {{ item.badge }}
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
       </nav>
 
       <!-- Rebranded Compact Vault Spaces (expanded & mobile only) -->
@@ -348,23 +438,29 @@ function go(path: string) {
           </button>
         </div>
 
-        <div v-else class="space-y-0.5">
+        <div v-else class="space-y-1 pl-2">
           <button
             v-for="space in visibleSpaces"
             :key="space"
             type="button"
-            class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors"
+            class="group flex w-full cursor-pointer items-center gap-2.5 rounded-r-xl border-l-2 px-2 py-1.5 text-xs transition-all"
             :class="
               activeSpaceParam === space
-                ? 'bg-indigo-50 text-brand-deep'
-                : 'text-slate-600 hover:bg-slate-100/75 hover:text-slate-900'
+                ? 'border-brand-indigo bg-gradient-to-r from-indigo-50/90 via-indigo-50/40 to-transparent font-bold text-brand-deep'
+                : 'border-transparent font-semibold text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
             "
             @click="go(`/dashboard/space/${encodeURIComponent(space)}`)"
           >
-            <Hash
-              class="h-3.5 w-3.5 shrink-0"
-              :class="activeSpaceParam === space ? 'text-brand-indigo' : 'text-slate-400'"
-            />
+            <span
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-extrabold uppercase transition-transform duration-150 group-hover:scale-105"
+              :class="
+                activeSpaceParam === space
+                  ? 'bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-2xs'
+                  : getSpaceBadgeClass(space)
+              "
+            >
+              {{ space.trim().charAt(0) || 'V' }}
+            </span>
             <span class="truncate">{{ space }}</span>
           </button>
 
@@ -403,37 +499,38 @@ function go(path: string) {
           role="tooltip"
           class="pointer-events-none absolute left-full z-50 ml-3.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100"
         >
-          {{ currentPlan.name }} · {{ isOfflineMode ? 'Not Synced' : 'Synced' }} · {{ cloudUsedLabel }} / {{ currentPlan.quotaLabel }}
+          {{ currentPlan.name }} · {{ isOfflineMode ? 'Not Synced' : 'Synced' }} ·
+          {{ cloudUsedLabel }} / {{ currentPlan.quotaLabel }}
         </span>
       </button>
 
-      <!-- Expanded Plan + Cloud Quota Bar + Live Sync Indicator -->
+      <!-- Compact Plan + Cloud Quota Bar + Live Sync Indicator -->
       <div
         v-else
-        class="rounded-2xl border border-indigo-100/90 bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/50 p-3"
+        class="rounded-xl border border-indigo-100/90 bg-gradient-to-br from-indigo-50/60 via-white to-purple-50/40 px-2.5 py-2"
       >
-        <div class="flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-900">
-            <Zap v-if="currentPlan.id === 'free'" class="h-3.5 w-3.5 text-brand-indigo" />
-            <Crown v-else class="h-3.5 w-3.5 text-amber-500" />
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-900">
+            <Zap v-if="currentPlan.id === 'free'" class="h-3 w-3 text-brand-indigo" />
+            <Crown v-else class="h-3 w-3 text-amber-500" />
             <span>{{ currentPlan.name }}</span>
           </span>
 
           <button
             type="button"
-            class="inline-flex cursor-pointer items-center gap-0.5 rounded-lg bg-gradient-to-r from-brand-deep to-brand-purple px-2 py-0.5 text-[10px] font-bold text-white shadow-2xs transition-opacity hover:opacity-95"
+            class="inline-flex cursor-pointer items-center gap-0.5 rounded-md bg-gradient-to-r from-brand-deep to-brand-purple px-1.5 py-0.5 text-[9.5px] font-bold text-white shadow-2xs transition-opacity hover:opacity-95"
             @click="go('/dashboard/settings?tab=billing')"
           >
             <span>{{ currentPlan.id === 'max' ? 'Manage' : 'Upgrade' }}</span>
-            <ArrowUpRight class="h-3 w-3" />
+            <ArrowUpRight class="h-2.5 w-2.5" />
           </button>
         </div>
 
-        <div class="mt-2.5">
-          <div class="flex items-center justify-between gap-1 text-[10px] font-semibold">
+        <div class="mt-1.5">
+          <div class="flex items-center justify-between gap-1 text-[9.5px] font-semibold">
             <button
               type="button"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-colors"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full px-1.5 py-0.2 transition-colors"
               :class="
                 isOfflineMode
                   ? 'bg-amber-50 text-amber-700 hover:bg-amber-100/80'
@@ -448,9 +545,11 @@ function go(path: string) {
               />
               <span>{{ isOfflineMode ? 'Local Only' : `Synced (${syncedMemoriesCount})` }}</span>
             </button>
-            <span class="font-bold text-slate-700">{{ cloudUsedLabel }} / {{ currentPlan.quotaLabel }}</span>
+            <span class="font-bold text-slate-600"
+              >{{ cloudUsedLabel }} / {{ currentPlan.quotaLabel }}</span
+            >
           </div>
-          <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+          <div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-200/80">
             <div
               class="h-full rounded-full transition-all duration-300"
               :class="
