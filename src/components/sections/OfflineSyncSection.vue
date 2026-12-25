@@ -51,14 +51,13 @@ interface CapabilityRow {
 }
 
 const capabilities: CapabilityRow[] = [
-  { feature: 'Save photos, screenshots & notes', offline: 'yes', online: 'yes' },
-  { feature: 'Browse memories & collections', offline: 'yes', online: 'yes' },
-  { feature: 'Keyword & OCR text search', offline: 'yes', online: 'yes' },
-  { feature: 'Expandable categories & tags', offline: 'yes', online: 'yes' },
-  { feature: 'Local resurfacing reminders', offline: 'yes', online: 'yes' },
-  { feature: 'AI semantic search', offline: 'limited', online: 'yes' },
-  { feature: 'Cloud backup', offline: 'no', online: 'yes' },
-  { feature: 'Cross-device sync', offline: 'no', online: 'yes' },
+  { feature: 'Save photos, screenshots & notes (Guest or Signed-in)', offline: 'yes', online: 'yes' },
+  { feature: 'Local-First AI Assistant (Ctrl+V logging, search & summaries)', offline: 'yes', online: 'yes' },
+  { feature: 'Local Vault auto-organizer (PDFs, PNGs, JPGs)', offline: 'yes', online: 'yes' },
+  { feature: 'My Computer strictly-local visual file explorer', offline: 'yes', online: 'yes' },
+  { feature: '4-digit Vault MPIN Lock & Memory Book compiler', offline: 'yes', online: 'yes' },
+  { feature: 'Cloud Smart AI Boost (Vault Plus & Max)', offline: 'no', online: 'yes' },
+  { feature: 'Optional Cloud backup & cross-device sync', offline: 'no', online: 'yes' },
 ]
 </script>
 
@@ -103,8 +102,8 @@ const capabilities: CapabilityRow[] = [
                 <Database class="h-5 w-5" />
               </span>
               <div>
-                <p class="text-xs font-bold text-slate-900">Local SQLite</p>
-                <p class="text-[11px] text-slate-500">Instant offline writes</p>
+                <p class="text-xs font-bold text-slate-900">Local Device Vault</p>
+                <p class="text-[11px] text-slate-500">100% offline-first storage</p>
               </div>
             </div>
 
@@ -115,8 +114,8 @@ const capabilities: CapabilityRow[] = [
                 <Cloud class="h-5 w-5" />
               </span>
               <div>
-                <p class="text-xs font-bold text-slate-900">Cloud Sync</p>
-                <p class="text-[11px] text-slate-500">Outbox & delta pull</p>
+                <p class="text-xs font-bold text-slate-900">Optional Cloud Sync</p>
+                <p class="text-[11px] text-slate-500">Sync across devices anytime</p>
               </div>
             </div>
           </div>
