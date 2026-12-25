@@ -310,6 +310,23 @@ export function useComputerExplorer() {
 
   async function mountBrowserFolder() {
     explorerError.value = null
+    if (isElectronApp.value && window.whatwasitElectron?.fsExplorerPickFolders) {
+      const picked = await window.whatwasitElectron.fsExplorerPickFolders()
+      if (picked.length === 0) return
+      const wasAlreadyOpen = permissionGranted.value && Boolean(currentPath.value)
+      const existingPaths = new Set(roots.value.map((r) => r.path))
+      const added = picked.filter((p) => !existingPaths.has(p.path))
+      if (added.length > 0) {
+        roots.value = [...roots.value, ...added]
+      }
+      permissionGranted.value = true
+      if (!wasAlreadyOpen) {
+        await navigateTo(picked[0]!.path, false)
+      }
+      toast.success(`Added ${picked.length} ${picked.length === 1 ? 'folder' : 'folders'} to sidebar.`)
+      return
+    }
+
     if (!isBrowserFsSupported.value) {
       explorerError.value = 'Your browser does not support local folder browsing. Use Chrome, Edge, or the Desktop app.'
       return
@@ -319,6 +336,7 @@ export function useComputerExplorer() {
         showDirectoryPicker: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<FsDirHandle>
       }).showDirectoryPicker
       const handle = await picker({ mode: 'read' })
+      const wasAlreadyOpen = permissionGranted.value && Boolean(currentPath.value)
       const exists = mountedBrowserRoots.some((h) => h.name === handle.name)
       if (!exists) {
         mountedBrowserRoots = [...mountedBrowserRoots, handle]
@@ -327,14 +345,116 @@ export function useComputerExplorer() {
       syncBrowserRootsState()
       needsBrowserResume.value = false
       permissionGranted.value = true
-      await navigateTo(handle.name, false)
-      toast.success(`Mounted "${handle.name}" locally.`)
+      if (!wasAlreadyOpen) {
+        await navigateTo(handle.name, false)
+      }
+      toast.success(`Added "${handle.name}" to Connected Folders.`)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       explorerError.value =
         err instanceof Error
           ? err.message
           : 'Could not connect that folder. Try selecting a subfolder or use the Desktop app for full drive access.'
+    }
+  }
+
+  async function mountDroppedFolders(dataTransfer: DataTransfer | null) {
+    explorerError.value = null
+    if (!dataTransfer?.items || dataTransfer.items.length === 0) return
+
+    const items = Array.from(dataTransfer.items)
+    const droppedHandles: FsDirHandle[] = []
+
+    for (const item of items) {
+      const withHandle = item as DataTransferItem & {
+        getAsFileSystemHandle?: () => Promise<FsDirHandle | FsFileHandle | null>
+      }
+      if (typeof withHandle.getAsFileSystemHandle === 'function') {
+        try {
+          const handle = await withHandle.getAsFileSystemHandle()
+          if (handle && handle.kind === 'directory') {
+            droppedHandles.push(handle)
+          }
+        } catch {
+          // Skip unreadable dropped item
+        }
+      }
+    }
+
+    if (droppedHandles.length === 0) {
+      explorerError.value = 'Drop one or more folders (not individual files) to mount them.'
+      return
+    }
+
+    const existingNames = new Set(mountedBrowserRoots.map((h) => h.name))
+    const newlyAdded = droppedHandles.filter((h) => !existingNames.has(h.name))
+    if (newlyAdded.length > 0) {
+      mountedBrowserRoots = [...mountedBrowserRoots, ...newlyAdded]
+      await saveMountedHandles(mountedBrowserRoots)
+    }
+
+    syncBrowserRootsState()
+    needsBrowserResume.value = false
+    permissionGranted.value = true
+    await navigateTo(droppedHandles[0]!.name, false)
+    toast.success(`Mounted ${droppedHandles.length} ${droppedHandles.length === 1 ? 'folder' : 'folders'} locally.`)
+  }
+  async function pinSelectedFolders(items: ExplorerEntry[]) {
+    const folders = items.filter((item) => item.isDirectory)
+    if (folders.length === 0) return
+
+    if (isElectronApp.value) {
+      const existing = new Set(roots.value.map((r) => r.path))
+      const added: ExplorerRoot[] = folders
+        .filter((f) => !existing.has(f.path))
+        .map((f) => ({
+          id: `pinned-${f.path}`,
+          label: f.name,
+          path: f.path,
+          kind: 'mounted',
+        }))
+      if (added.length > 0) {
+        roots.value = [...roots.value, ...added]
+        toast.success(`Pinned ${added.length} ${added.length === 1 ? 'folder' : 'folders'} to sidebar.`)
+      }
+      return
+    }
+
+    const existingNames = new Set(mountedBrowserRoots.map((h) => h.name))
+    let addedCount = 0
+    for (const folder of folders) {
+      const handle = browserDirMap.get(folder.path)
+      if (handle && !existingNames.has(handle.name)) {
+        mountedBrowserRoots = [...mountedBrowserRoots, handle]
+        existingNames.add(handle.name)
+        addedCount++
+      }
+    }
+    if (addedCount > 0) {
+      await saveMountedHandles(mountedBrowserRoots)
+      syncBrowserRootsState()
+      toast.success(`Pinned ${addedCount} ${addedCount === 1 ? 'folder' : 'folders'} to sidebar.`)
+    } else {
+      toast.info('Selected folders are already pinned in your sidebar.')
+    }
+  }
+
+  async function removeMountedRoot(targetPath: string) {
+    if (isElectronApp.value) {
+      roots.value = roots.value.filter((r) => !(r.kind === 'mounted' && r.path === targetPath))
+      return
+    }
+    mountedBrowserRoots = mountedBrowserRoots.filter((h) => h.name !== targetPath)
+    await saveMountedHandles(mountedBrowserRoots)
+    syncBrowserRootsState()
+    if (currentPath.value === targetPath || currentPath.value.startsWith(`${targetPath}/`)) {
+      if (roots.value.length > 0) {
+        await navigateTo(roots.value[0]!.path, false)
+      } else {
+        entries.value = []
+        currentPath.value = ''
+        permissionGranted.value = false
+      }
     }
   }
 
@@ -574,6 +694,9 @@ export function useComputerExplorer() {
     grantPermission,
     resumeBrowserPermission,
     mountBrowserFolder,
+    mountDroppedFolders,
+    pinSelectedFolders,
+    removeMountedRoot,
     revokePermission,
     navigateTo,
     goBack,
