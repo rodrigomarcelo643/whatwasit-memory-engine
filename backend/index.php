@@ -26,6 +26,10 @@ applySecurityHeaders();
 enforceMaxRequestSize();
 sanitizeQueryParams();
 
+$requestId = bin2hex(random_bytes(8));
+$GLOBALS['__vault_request_id'] = $requestId;
+header('X-Request-Id: ' . $requestId);
+
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
@@ -42,6 +46,32 @@ if (str_starts_with($requestPath, '/api/')) {
 }
 
 $segments = array_values(array_filter(explode('/', trim($requestPath, '/')), fn($s) => $s !== ''));
+
+// API Versioning (/api/v1/...), with seamless backwards compatibility for unversioned /api/... calls
+$supportedVersions = ['v1'];
+$apiVersion = 'v1';
+$isVersionedRequest = false;
+
+if (isset($segments[0]) && preg_match('/^v(\d+)$/i', $segments[0])) {
+    $requestedVersion = strtolower(array_shift($segments));
+    if (!in_array($requestedVersion, $supportedVersions, true)) {
+        header('X-API-Version: ' . $apiVersion);
+        jsonError(
+            "Unsupported API version \"{$requestedVersion}\". Supported versions: " . implode(', ', $supportedVersions) . '.',
+            404,
+            ['supportedVersions' => $supportedVersions]
+        );
+    }
+    $apiVersion = $requestedVersion;
+    $isVersionedRequest = true;
+}
+
+header('X-API-Version: ' . $apiVersion);
+if (!$isVersionedRequest) {
+    header('X-API-Legacy-Fallback: true');
+}
+
+$canonicalPath = '/' . implode('/', $segments);
 $resource = $segments[0] ?? 'health';
 
 // Sliding-window rate limiting: strict on auth endpoints, generous on regular API
@@ -53,11 +83,11 @@ if ($resource === 'auth') {
 
 // Per-user read caching for GET endpoints; automatic invalidation on writes
 $cacheableResources = ['spaces', 'memories', 'collections', 'connections', 'resurfacing', 'books'];
-$GLOBALS['__vault_request_path'] = $requestPath;
+$GLOBALS['__vault_request_path'] = '/' . $apiVersion . $canonicalPath;
 $GLOBALS['__vault_cacheable_get'] = ($method === 'GET' && in_array($resource, $cacheableResources, true));
 
 if ($GLOBALS['__vault_cacheable_get']) {
-    tryServeCachedResponse($method, $requestPath, $_GET);
+    tryServeCachedResponse($method, $GLOBALS['__vault_request_path'], $_GET);
 } elseif (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
     invalidateUserCache();
 }
@@ -69,6 +99,9 @@ try {
         $db->query('SELECT 1');
         jsonResponse([
             'service' => 'WhatWasIT? Pure PHP API',
+            'apiVersion' => $apiVersion,
+            'supportedVersions' => $supportedVersions,
+            'requestId' => $requestId,
             'status' => 'healthy',
             'phpVersion' => PHP_VERSION,
             'security' => [
