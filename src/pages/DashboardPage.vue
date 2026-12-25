@@ -11,7 +11,6 @@ import {
   Compass,
   DoorOpen,
   Map,
-  Menu,
   Plus,
   Search,
   SlidersHorizontal,
@@ -21,7 +20,9 @@ import {
 import DashboardSidebar from '@/components/dashboard/DashboardSidebar.vue'
 import DesktopScreenshotBanner from '@/components/dashboard/DesktopScreenshotBanner.vue'
 import LogoutConfirmModal from '@/components/dashboard/LogoutConfirmModal.vue'
+import MobileBottomNav from '@/components/dashboard/MobileBottomNav.vue'
 import QuickCaptureModal from '@/components/dashboard/QuickCaptureModal.vue'
+import mainLogo from '@/assets/logo/main_logo.png'
 import SignInModal from '@/components/auth/SignInModal.vue'
 import SyncConfirmModal from '@/components/dashboard/SyncConfirmModal.vue'
 import VaultAiOrchestrator from '@/components/dashboard/VaultAiOrchestrator.vue'
@@ -147,7 +148,7 @@ const currentSectionLabel = computed(() => {
     '/dashboard/collections': 'Collections',
     '/dashboard/connections': 'Connections',
     '/dashboard/resurfacing': 'Resurfacing',
-    '/dashboard/local-files': 'Device Files',
+    '/dashboard/local-files': 'Local Vault',
     '/dashboard/my-computer': 'My Computer',
     '/dashboard/settings': 'Settings',
   }
@@ -355,17 +356,18 @@ function submitNewSpace() {
 
 <template>
   <div class="flex min-h-screen bg-slate-50 text-slate-900">
-    <!-- Left Sidebar (Skeleton during initial boot, then smooth reveal) -->
-    <PageSkeleton
-      v-if="isDashboardBooting"
-      variant="sidebar"
-      :collapsed="sidebarCollapsed"
-    />
-    <div v-else ref="sidebarRevealRef" class="contents lg:block lg:shrink-0">
+    <!-- Left Sidebar (Desktop lg+ only; mobile uses the Curved Mobile Bottom Nav) -->
+    <div v-if="isDashboardBooting" class="hidden lg:block lg:shrink-0">
+      <PageSkeleton
+        variant="sidebar"
+        :collapsed="sidebarCollapsed"
+      />
+    </div>
+    <div v-else ref="sidebarRevealRef" class="hidden lg:block lg:shrink-0">
       <DashboardSidebar
         :spaces="spaces"
         :collapsed="sidebarCollapsed"
-        :mobile-open="mobileSidebarOpen"
+        :mobile-open="false"
         :is-offline-mode="isOfflineMode"
         :user-name="userName"
         :user-email="userEmail"
@@ -389,16 +391,15 @@ function submitNewSpace() {
         ref="navbarRevealRef"
         class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl supports-[backdrop-filter]:bg-white/75 sm:px-6 lg:px-8"
       >
-        <!-- Left: Mobile Menu + Current Breadcrumb -->
+        <!-- Left: Mobile Brand Mark + Desktop Breadcrumb -->
         <div class="flex min-w-0 items-center gap-3">
           <button
-            data-tour="mobile-menu-btn"
             type="button"
-            aria-label="Open sidebar"
-            class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 lg:hidden"
-            @click="mobileSidebarOpen = true"
+            aria-label="Go to Memory Library"
+            class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs transition-transform active:scale-95 lg:hidden"
+            @click="router.push('/dashboard')"
           >
-            <Menu class="h-4.5 w-4.5" />
+            <img :src="mainLogo" alt="WhatWasIT?" class="h-7 w-7 object-contain" />
           </button>
 
           <nav aria-label="Breadcrumb" class="hidden items-center gap-1.5 text-xs sm:flex">
@@ -608,8 +609,8 @@ function submitNewSpace() {
         </div>
       </header>
 
-      <!-- Active Child Page (Page-Matched Skeleton on Boot & Route Transitions) -->
-      <main class="flex-1 p-5 sm:p-7 lg:p-9">
+      <!-- Active Child Page (Extra bottom padding on mobile for floating Curved Bottom Nav) -->
+      <main class="flex-1 p-5 pb-28 sm:p-7 sm:pb-28 lg:p-9 lg:pb-9">
         <PageSkeleton
           v-if="isDashboardBooting || isPageLoading"
           :variant="currentSkeletonVariant"
@@ -679,6 +680,17 @@ function submitNewSpace() {
 
     <!-- Local-First + Cloud Smart AI Orchestrator (Ctrl+V Screenshot Logging & Local File Commands) -->
     <VaultAiOrchestrator />
+
+    <!-- Mobile App Curved Bottom Navigation Bar + All-Functions Launcher Sheet (< lg) -->
+    <MobileBottomNav
+      v-if="!isDashboardBooting"
+      :spaces="spaces"
+      :is-offline-mode="isOfflineMode"
+      :resurfacing-count="activeReminders.length"
+      @open-capture="openCaptureModal"
+      @add-space="openAddSpaceModal"
+      @toggle-offline="toggleOfflineMode"
+    />
 
     <!-- GCash-Style 4-Digit Vault MPIN Lock Screen -->
     <VaultLockScreen
