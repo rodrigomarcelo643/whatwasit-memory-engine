@@ -2,9 +2,16 @@ import type { MemoryDetailKind } from '@/utils/memoryDetails'
 
 const TOKEN_STORAGE_KEY = 'whatwasit_auth_token'
 
-export const API_BASE_URL = (
+export const API_VERSION = 'v1'
+
+const RAW_API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost/whatwasit-app/backend/api'
 ).replace(/\/+$/, '')
+
+// Automatically version all API calls under /v1 (e.g. /api/v1/auth/register) without duplicating /v1
+export const API_BASE_URL = new RegExp(`/${API_VERSION}$`, 'i').test(RAW_API_BASE_URL)
+  ? RAW_API_BASE_URL
+  : `${RAW_API_BASE_URL}/${API_VERSION}`
 
 export const API_ORIGIN = (
   import.meta.env.VITE_API_ORIGIN || 'http://localhost'
