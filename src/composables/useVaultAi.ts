@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+  import { computed, ref } from 'vue'
 import { useVaultStore, type DemoMemory } from '@/composables/useVaultStore'
 import {
   useFileOrganizer,
