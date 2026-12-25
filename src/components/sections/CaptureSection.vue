@@ -3,10 +3,11 @@ import { ref } from 'vue'
 import {
   Camera,
   CheckCircle2,
+  ClipboardPaste,
   FileText,
+  FolderSync,
   Globe,
-  MapPin,
-  Mic,
+  HardDrive,
   Scan,
   Smartphone,
   Tag,
@@ -20,47 +21,47 @@ useScrollReveal(sectionRef, { staggerStep: 0.06 })
 const captureTypes = [
   {
     icon: Scan,
-    title: 'Screenshots',
-    description: 'From TikTok, Instagram, Facebook, and browsers — with instant OCR text extraction.',
+    title: 'Desktop & Social Screenshots',
+    description: 'Auto-detect Snipping Tool captures or saves from TikTok, Facebook, Instagram, and browsers.',
     pill: 'Auto OCR',
   },
   {
+    icon: ClipboardPaste,
+    title: 'Ctrl+V AI Logging',
+    description: 'Paste any screenshot directly into the WhatWasIT? AI Assistant to auto-extract prices, durations, and spaces.',
+    pill: 'Local AI',
+  },
+  {
+    icon: FolderSync,
+    title: 'Local Vault Auto-Organizer',
+    description: 'Automatically sorts downloaded PDFs, PNGs, and JPGs into sequential dated category folders.',
+    pill: 'Auto-Sort',
+  },
+  {
+    icon: HardDrive,
+    title: 'My Computer Explorer',
+    description: 'Visually browse, preview, and pin your laptop folders strictly locally without opening File Explorer.',
+    pill: '100% Local',
+  },
+  {
     icon: Camera,
-    title: 'Camera & Gallery',
-    description: 'Snap store products, menus, receipts, or whiteboards without cluttering your gallery.',
+    title: 'Camera, Gallery & Receipts',
+    description: 'Snap store products, receipts, or daily logs with dynamic badges (price, duration, metrics).',
     pill: 'Visual',
   },
   {
     icon: Globe,
-    title: 'Website Links',
-    description: 'Save useful sites, tools, and articles with rich previews instead of 50 open tabs.',
-    pill: 'Metadata',
-  },
-  {
-    icon: Mic,
-    title: 'Voice Notes',
-    description: 'Capture commuting ideas hands-free and keep them searchable with your saves.',
-    pill: 'Audio',
-  },
-  {
-    icon: FileText,
-    title: 'Text & Snippets',
-    description: 'Save copied recommendations from chats, quotes, or quick personal notes.',
-    pill: 'Instant',
-  },
-  {
-    icon: MapPin,
-    title: 'Products & Places',
-    description: 'Attach optional store prices, locations, and original sources whenever they matter.',
-    pill: 'Context',
+    title: 'Links, Notes & Books',
+    description: 'Save web links, quick notes, and compile any Vault Space into a clean editable Memory Book.',
+    pill: 'Portfolio',
   },
 ]
 
 const ocrSteps = [
-  { step: '01', label: 'Capture or Share', detail: 'iOS Share Sheet & Photos import, or opt-in Android screenshot detection.' },
-  { step: '02', label: 'Extract OCR Text', detail: 'Reads brands, prices, URLs, and headings right off the image.' },
-  { step: '03', label: 'Smart Suggestion', detail: 'Proposes a clean title & expandable category — zero manual folders.' },
-  { step: '04', label: '1-Tap Local Save', detail: 'Stored offline immediately and indexed for instant recall.' },
+  { step: '01', label: 'Snip, Paste or Download', detail: 'Use Print Screen, Ctrl+V in WhatWasIT? AI, Share Sheet, or link your Downloads folder.' },
+  { step: '02', label: 'Smart Local Extraction', detail: 'Reads prices, durations, metrics, and keywords completely offline.' },
+  { step: '03', label: 'Auto-Filed into Spaces', detail: 'Routes memories to the right Vault Space and sorts files into dated folders.' },
+  { step: '04', label: 'Offline-First & Private', detail: 'Saved locally first with optional 4-digit Vault MPIN Lock and optional Cloud Sync.' },
 ]
 </script>
 
