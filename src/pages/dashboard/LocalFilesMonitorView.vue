@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   Archive,
   Calendar,
@@ -79,6 +79,27 @@ const filteredFiles = computed(() => {
   })
 })
 
+const LAZY_FILE_CHUNK = 50
+const visibleFileLimit = ref(LAZY_FILE_CHUNK)
+
+const visibleFiles = computed(() =>
+  filteredFiles.value.slice(0, visibleFileLimit.value),
+)
+
+const remainingFilesCount = computed(() =>
+  Math.max(0, filteredFiles.value.length - visibleFiles.value.length),
+)
+
+watch([selectedCategory, selectedMonth, searchQuery], () => {
+  visibleFileLimit.value = LAZY_FILE_CHUNK
+})
+
+function loadMoreFiles() {
+  if (remainingFilesCount.value > 0) {
+    visibleFileLimit.value += LAZY_FILE_CHUNK
+  }
+}
+
 function categoryMeta(cat: string) {
   switch (cat) {
     case 'PDFs & Documents':
@@ -116,10 +137,10 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
       <div>
         <div class="flex items-center gap-2 text-brand-indigo">
           <FolderSync class="h-4.5 w-4.5" />
-          <span class="text-xs font-extrabold tracking-wide uppercase">Device &amp; File Monitor</span>
+          <span class="text-xs font-extrabold tracking-wide uppercase">Local Vault Storage</span>
         </div>
         <h1 class="font-display mt-1 text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
-          Local File Organizer
+          Local Vault
         </h1>
         <p class="mt-0.5 text-xs text-slate-500">
           Automatically sorts downloaded PDFs, PNGs, JPGs, videos, and archives into sequential date-categorized folders on your device.
@@ -399,56 +420,70 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
           </p>
         </div>
 
-        <!-- Organized File Rows -->
-        <div v-else class="mt-5 divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
-          <div
-            v-for="file in filteredFiles"
-            :key="file.id"
-            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70"
-          >
-            <div class="flex min-w-0 flex-1 items-center gap-3">
-              <span
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
-                :class="categoryMeta(file.category).bg"
-              >
-                <component :is="categoryMeta(file.category).icon" class="h-4 w-4" />
-              </span>
+        <!-- Organized File Rows (Lazy-loaded 50 items at a time) -->
+        <div v-else class="mt-5">
+          <div class="divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
+            <div
+              v-for="file in visibleFiles"
+              :key="file.id"
+              class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70"
+            >
+              <div class="flex min-w-0 flex-1 items-center gap-3">
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+                  :class="categoryMeta(file.category).bg"
+                >
+                  <component :is="categoryMeta(file.category).icon" class="h-4 w-4" />
+                </span>
 
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-xs font-bold text-slate-900 sm:text-sm">
-                  {{ file.organizedName }}
-                </p>
-                <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                  <span class="rounded-md bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-slate-600">
-                    {{ file.monthFolder }}
-                  </span>
-                  <span>{{ file.category }}</span>
-                  <span>·</span>
-                  <span>{{ formatBytesCompact(file.sizeBytes) }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-xs font-bold text-slate-900 sm:text-sm">
+                    {{ file.organizedName }}
+                  </p>
+                  <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <span class="rounded-md bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-slate-600">
+                      {{ file.monthFolder }}
+                    </span>
+                    <span>{{ file.category }}</span>
+                    <span>·</span>
+                    <span>{{ formatBytesCompact(file.sizeBytes) }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div class="flex shrink-0 items-center gap-1.5">
-              <BaseButton
-                variant="secondary"
-                size="sm"
-                title="Add reference to Memory Vault"
-                @click="saveOrganizedFileToVault(file)"
-              >
-                <Plus class="h-3.5 w-3.5 text-brand-indigo" />
-                <span>Add to Vault</span>
-              </BaseButton>
-              <BaseButton
-                v-if="isElectronApp && file.fullPath"
-                variant="ghost"
-                size="sm"
-                title="Open file on device"
-                @click="openInOsExplorer(file.fullPath)"
-              >
-                <ExternalLink class="h-3.5 w-3.5" />
-              </BaseButton>
+              <div class="flex shrink-0 items-center gap-1.5">
+                <BaseButton
+                  variant="secondary"
+                  size="sm"
+                  title="Add reference to Memory Vault"
+                  @click="saveOrganizedFileToVault(file)"
+                >
+                  <Plus class="h-3.5 w-3.5 text-brand-indigo" />
+                  <span>Add to Vault</span>
+                </BaseButton>
+                <BaseButton
+                  v-if="isElectronApp && file.fullPath"
+                  variant="ghost"
+                  size="sm"
+                  title="Open file on device"
+                  @click="openInOsExplorer(file.fullPath)"
+                >
+                  <ExternalLink class="h-3.5 w-3.5" />
+                </BaseButton>
+              </div>
             </div>
+          </div>
+
+          <div
+            v-if="remainingFilesCount > 0"
+            class="mt-3 flex items-center justify-between gap-2 px-1 text-xs"
+          >
+            <span class="font-medium text-slate-400">
+              Showing {{ visibleFiles.length }} of {{ filteredFiles.length }} files
+            </span>
+            <BaseButton variant="secondary" size="sm" @click="loadMoreFiles">
+              Load next {{ Math.min(LAZY_FILE_CHUNK, remainingFilesCount) }} (+{{ remainingFilesCount }} left)
+            </BaseButton>
           </div>
         </div>
       </section>
