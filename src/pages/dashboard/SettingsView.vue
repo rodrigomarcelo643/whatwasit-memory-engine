@@ -1450,12 +1450,25 @@ function clearLocalPreferences() {
               {{ billingCycle === 'yearly' && plan.yearlyNote ? plan.yearlyNote : '' }}
             </p>
 
-            <div class="mt-3.5 space-y-1.5 border-t border-slate-100 pt-3.5 text-xs text-slate-600">
-              <p class="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                <HardDrive class="h-3.5 w-3.5 text-brand-indigo" />
-                <span>{{ plan.quotaLabel }} Cloud Sync</span>
-              </p>
-              <p class="text-[11px] text-slate-500">{{ plan.deviceLimitLabel }}</p>
+            <div class="mt-3.5 space-y-2 border-t border-slate-100 pt-3.5 text-xs text-slate-600">
+              <div class="flex items-center justify-between gap-2">
+                <p class="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                  <HardDrive class="h-3.5 w-3.5 text-brand-indigo" />
+                  <span>{{ plan.quotaLabel }} Cloud Sync</span>
+                </p>
+                <span class="text-[10px] font-semibold text-slate-400">{{ plan.deviceLimitLabel }}</span>
+              </div>
+
+              <ul class="space-y-1.5 pt-1">
+                <li
+                  v-for="feat in plan.features"
+                  :key="feat"
+                  class="flex items-start gap-2 text-[11px] leading-snug text-slate-600"
+                >
+                  <Check class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <span>{{ feat }}</span>
+                </li>
+              </ul>
             </div>
           </div>
 
