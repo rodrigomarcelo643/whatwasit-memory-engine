@@ -41,4 +41,5 @@ contextBridge.exposeInMainWorld('whatwasitElectron', {
   fsExplorerReadPreview: (filePath) => ipcRenderer.invoke('fs-explorer:read-preview', filePath),
   fsExplorerOpenItem: (targetPath) => ipcRenderer.invoke('fs-explorer:open-item', targetPath),
   fsExplorerRevealItem: (targetPath) => ipcRenderer.invoke('fs-explorer:reveal-item', targetPath),
+  fsExplorerPickFolders: () => ipcRenderer.invoke('fs-explorer:pick-folders'),
 })
