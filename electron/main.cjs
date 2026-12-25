@@ -746,6 +746,23 @@ app.whenReady().then(() => {
     return true
   })
 
+  ipcMain.handle('fs-explorer:pick-folders', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select One or Multiple Folders to Pin',
+      defaultPath: app.getPath('home'),
+      properties: ['openDirectory', 'multiSelections'],
+    })
+    if (res.canceled || res.filePaths.length === 0) return []
+    computerExplorerGranted = true
+    saveExplorerConfig()
+    return res.filePaths.map((fp) => ({
+      id: `pinned-${fp}`,
+      label: path.basename(fp) || fp,
+      path: fp,
+      kind: 'mounted',
+    }))
+  })
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createMainWindow()
