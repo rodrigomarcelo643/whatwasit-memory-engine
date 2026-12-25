@@ -99,5 +99,6 @@ interface Window {
     fsExplorerReadPreview?: (filePath: string) => Promise<ElectronExplorerPreview | null>
     fsExplorerOpenItem?: (targetPath: string) => Promise<boolean>
     fsExplorerRevealItem?: (targetPath: string) => Promise<boolean>
+    fsExplorerPickFolders?: () => Promise<Array<{ id: string; label: string; path: string; kind: 'mounted' }>>
   }
 }
