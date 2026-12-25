@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useId } from 'vue'
+
 withDefaults(
   defineProps<{
     mood?: 'idle' | 'happy' | 'thinking' | 'excited'
@@ -11,6 +13,11 @@ withDefaults(
     size: 'md',
   },
 )
+
+const uid = useId()
+const bodyGradId = `wwiNatBody-${uid}`
+const sparkGradId = `wwiNatSpark-${uid}`
+const tailGradId = `wwiNatTail-${uid}`
 </script>
 
 <template>
@@ -45,17 +52,17 @@ withDefaults(
     >
       <defs>
         <!-- WhatWasIT? Logo Deep Navy -> Royal Blue -> Violet Gradient -->
-        <linearGradient id="wwiNatBody" x1="16" y1="74" x2="68" y2="14" gradientUnits="userSpaceOnUse">
+        <linearGradient :id="bodyGradId" x1="16" y1="74" x2="68" y2="14" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stop-color="#0519B5" />
           <stop offset="38%" stop-color="#070B46" />
           <stop offset="76%" stop-color="#1E146B" />
           <stop offset="100%" stop-color="#6D28D9" />
         </linearGradient>
-        <linearGradient id="wwiNatSpark" x1="58" y1="10" x2="80" y2="28" gradientUnits="userSpaceOnUse">
+        <linearGradient :id="sparkGradId" x1="58" y1="10" x2="80" y2="28" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stop-color="#C084FC" />
           <stop offset="100%" stop-color="#818CF8" />
         </linearGradient>
-        <linearGradient id="wwiNatTail" x1="56" y1="62" x2="80" y2="40" gradientUnits="userSpaceOnUse">
+        <linearGradient :id="tailGradId" x1="56" y1="62" x2="80" y2="40" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stop-color="#1E146B" />
           <stop offset="100%" stop-color="#7C3AED" />
         </linearGradient>
@@ -63,16 +70,16 @@ withDefaults(
 
       <!-- Iconic 3 Violet Spark Rays from WhatWasIT? Logo -->
       <g class="wwi-pet-sparks">
-        <line x1="60" y1="15" x2="63" y2="7" stroke="url(#wwiNatSpark)" stroke-width="3.2" stroke-linecap="round" />
-        <line x1="67" y1="20" x2="74" y2="14" stroke="url(#wwiNatSpark)" stroke-width="3.2" stroke-linecap="round" />
-        <line x1="70" y1="28" x2="78" y2="26" stroke="url(#wwiNatSpark)" stroke-width="3.2" stroke-linecap="round" />
+        <line x1="60" y1="15" x2="63" y2="7" :stroke="`url(#${sparkGradId})`" stroke-width="3.2" stroke-linecap="round" />
+        <line x1="67" y1="20" x2="74" y2="14" :stroke="`url(#${sparkGradId})`" stroke-width="3.2" stroke-linecap="round" />
+        <line x1="70" y1="28" x2="78" y2="26" :stroke="`url(#${sparkGradId})`" stroke-width="3.2" stroke-linecap="round" />
       </g>
 
       <!-- Natural Curved Wagging Tail -->
       <path
         class="wwi-pet-tail"
         d="M57 60 C70 59, 77 49, 73 41 C71 37.5, 66.5 39, 66.5 43.5 C66.5 50, 61.5 54, 55 55.5 Z"
-        fill="url(#wwiNatTail)"
+        :fill="`url(#${tailGradId})`"
       />
 
       <!-- Natural Perky Pet Ears -->
@@ -92,7 +99,7 @@ withDefaults(
            C24 70, 19.2 61.5, 20.5 54
            C21.8 47.5, 19.3 43.5, 19 37.5
            C18.5 26.5, 27.5 19, 40 19 Z"
-        fill="url(#wwiNatBody)"
+        :fill="`url(#${bodyGradId})`"
       />
 
       <!-- Subtle Violet Rim Highlight -->
