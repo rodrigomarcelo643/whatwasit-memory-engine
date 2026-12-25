@@ -84,9 +84,19 @@ function handleAiRoutes(PDO $db, string $method, array $segments): void
         }
 
         $body = getJsonBody();
-        $prompt = trim((string) ($body['prompt'] ?? ''));
+        $prompt = mb_substr(trim((string) ($body['prompt'] ?? '')), 0, 1200);
         $image = isset($body['image']) && is_string($body['image']) ? $body['image'] : null;
-        $context = is_array($body['context'] ?? null) ? $body['context'] : [];
+        $rawContext = is_array($body['context'] ?? null) ? $body['context'] : [];
+
+        // Strictly cap AI context & image payload size to prevent server memory/token spikes
+        if ($image !== null && strlen($image) > 6 * 1024 * 1024) {
+            jsonError('Image is too large for AI analysis (max 6 MB).', 413);
+        }
+        $context = [
+            'spaces' => array_slice(is_array($rawContext['spaces'] ?? null) ? $rawContext['spaces'] : [], 0, 30),
+            'memories' => array_slice(is_array($rawContext['memories'] ?? null) ? $rawContext['memories'] : [], 0, 20),
+            'organizedFiles' => array_slice(is_array($rawContext['organizedFiles'] ?? null) ? $rawContext['organizedFiles'] : [], 0, 20),
+        ];
 
         if ($prompt === '' && !$image) {
             jsonError('Prompt or image is required.', 422);
