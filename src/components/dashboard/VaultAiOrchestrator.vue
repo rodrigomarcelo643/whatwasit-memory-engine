@@ -247,9 +247,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- Animated Tooltip Bubble + Floating WhatWasIT? Logo Pet Launcher -->
+  <!-- Animated Tooltip Bubble + Floating WhatWasIT? Logo Pet Launcher (Desktop lg+ only; mobile launches from Bottom Nav Hub) -->
   <div
-    class="fixed right-5 bottom-5 z-[74] flex items-center gap-2.5"
+    class="fixed right-5 bottom-5 z-[74] hidden items-center gap-2.5 lg:flex"
     @mouseenter="isHoveringPet = true"
     @mouseleave="isHoveringPet = false"
   >
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
     <section
       v-if="isPanelOpen"
       aria-label="WhatWasIT? Assistant"
-      class="fixed right-4 bottom-24 z-[75] flex h-[min(560px,calc(100vh-7.5rem))] w-[calc(100vw-2rem)] sm:w-[490px] md:w-[530px] flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-14px_rgba(15,23,42,0.32)] ring-1 ring-slate-900/5 sm:right-5"
+      class="fixed inset-x-3 bottom-[88px] z-[75] flex h-[min(540px,calc(100dvh-7.5rem))] flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-14px_rgba(15,23,42,0.34)] ring-1 ring-slate-900/5 sm:inset-x-auto sm:right-5 sm:w-[490px] md:w-[530px] lg:bottom-24"
       @dragover="handleDragOver"
       @dragleave="handleDragLeave"
       @drop="handleDrop"
