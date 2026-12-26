@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -18,7 +18,22 @@ import { useVaultAi } from '@/composables/useVaultAi'
 import { useFileOrganizer, formatBytesCompact, type OrganizedFileEntry } from '@/composables/useFileOrganizer'
 import { useVaultStore, type DemoMemory } from '@/composables/useVaultStore'
 
+const props = withDefaults(
+  defineProps<{
+    mode?: 'floating' | 'page'
+  }>(),
+  {
+    mode: 'floating',
+  },
+)
+
+const route = useRoute()
 const router = useRouter()
+const isPageMode = computed(() => props.mode === 'page')
+const isOnAiPage = computed(() => route.path === '/dashboard/ai')
+const isVisiblePanel = computed(() =>
+  isPageMode.value ? true : isPanelOpen.value && !isOnAiPage.value,
+)
 const {
   isPanelOpen,
   isThinking,
@@ -114,9 +129,9 @@ async function scrollToBottom() {
 }
 
 watch(
-  () => [messages.value.length, isThinking.value, isPanelOpen.value],
+  () => [messages.value.length, isThinking.value, isVisiblePanel.value],
   () => {
-    if (isPanelOpen.value) {
+    if (isVisiblePanel.value) {
       showTooltip.value = false
       void scrollToBottom()
     }
@@ -136,7 +151,7 @@ function readImageBlob(blob: Blob) {
 }
 
 function handlePasteEvent(e: ClipboardEvent) {
-  if (!isPanelOpen.value) return
+  if (!isVisiblePanel.value) return
   const items = e.clipboardData?.items
   if (!items) return
 
@@ -247,8 +262,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- Animated Tooltip Bubble + Floating WhatWasIT? Logo Pet Launcher (Desktop lg+ only; mobile launches from Bottom Nav Hub) -->
+  <!-- Animated Tooltip Bubble + Floating WhatWasIT? Logo Pet Launcher (Desktop lg+ only; hidden on /dashboard/ai page) -->
   <div
+    v-if="!isPageMode && !isOnAiPage"
     class="fixed right-5 bottom-5 z-[74] hidden items-center gap-2.5 lg:flex"
     @mouseenter="isHoveringPet = true"
     @mouseleave="isHoveringPet = false"
@@ -304,9 +320,13 @@ onBeforeUnmount(() => {
     leave-to-class="translate-y-4 opacity-0 scale-95"
   >
     <section
-      v-if="isPanelOpen"
+      v-if="isVisiblePanel"
       aria-label="WhatWasIT? Assistant"
-      class="fixed inset-x-3 bottom-[88px] z-[75] flex h-[min(540px,calc(100dvh-7.5rem))] flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-14px_rgba(15,23,42,0.34)] ring-1 ring-slate-900/5 sm:inset-x-auto sm:right-5 sm:w-[490px] md:w-[530px] lg:bottom-24"
+      :class="
+        isPageMode
+          ? 'relative flex h-[calc(100dvh-11.5rem)] min-h-[420px] w-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs md:h-[calc(100vh-8.5rem)]'
+          : 'fixed inset-x-3 bottom-[88px] z-[75] flex h-[min(540px,calc(100dvh-7.5rem))] flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-14px_rgba(15,23,42,0.34)] ring-1 ring-slate-900/5 sm:inset-x-auto sm:right-5 sm:w-[490px] md:w-[530px] lg:bottom-24'
+      "
       @dragover="handleDragOver"
       @dragleave="handleDragLeave"
       @drop="handleDrop"
@@ -362,6 +382,7 @@ onBeforeUnmount(() => {
             <Trash2 class="h-3.5 w-3.5" />
           </button>
           <button
+            v-if="!isPageMode"
             type="button"
             title="Close"
             class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
