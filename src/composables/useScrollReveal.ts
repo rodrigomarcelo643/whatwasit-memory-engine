@@ -1,12 +1,6 @@
 import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue'
 import { animate, scroll } from 'framer-motion/dom'
-
-interface ScrollRevealOptions {
-  y?: number
-  duration?: number
-  staggerStep?: number
-  threshold?: number
-}
+import type { ScrollRevealOptions } from '@/@types/ui'
 
 const PARALLAX_RANGES: Record<string, [number, number]> = {
   slow: [24, -24],
