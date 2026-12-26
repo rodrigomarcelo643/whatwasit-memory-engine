@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Loader2 } from 'lucide-vue-next'
+import type { ButtonSize, ButtonVariant } from '@/@types/ui'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'inverse' | 'icon'
-export type ButtonSize = 'sm' | 'md' | 'lg'
+export type { ButtonSize, ButtonVariant }
 
 const props = withDefaults(
   defineProps<{
