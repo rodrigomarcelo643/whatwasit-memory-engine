@@ -1,28 +1,13 @@
   import { computed, ref } from 'vue'
-import { useVaultStore, type DemoMemory } from '@/composables/useVaultStore'
-import {
-  useFileOrganizer,
-  formatBytesCompact,
-  type OrganizedFileEntry,
-} from '@/composables/useFileOrganizer'
+import type { AiChatMessage } from '@/@types/ai'
+import type { OrganizedFileEntry } from '@/@types/files'
+import type { DemoMemory, MemoryDetailKind } from '@/@types/vault'
+import { useVaultStore } from '@/composables/useVaultStore'
+import { useFileOrganizer, formatBytesCompact } from '@/composables/useFileOrganizer'
 import { useToast } from '@/composables/useToast'
 import { api } from '@/services/api'
-import type { MemoryDetailKind } from '@/utils/memoryDetails'
 
-export interface AiChatMessage {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-  image?: string
-  engine: 'local' | 'cloud'
-  createdAt: string
-  actionBadge?: string
-  matchedMemories?: DemoMemory[]
-  totalMatchedMemories?: number
-  matchedFiles?: OrganizedFileEntry[]
-  totalMatchedFiles?: number
-  loggedMemory?: DemoMemory
-}
+export type { AiChatMessage }
 
 const MAX_VISIBLE_CARDS = 3
 const MAX_CHAT_HISTORY = 24
@@ -324,9 +309,21 @@ export function useVaultAi() {
     try {
       // 1. DIRECT SCREENSHOT LOGGING (Ctrl+V or dropped image)
       if (pastedImage) {
+        if (vault.spaces.value.length === 0) {
+          messages.value.push({
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            engine: 'local',
+            createdAt: nowTimeLabel(),
+            text: 'Create a Vault Space first before logging screenshots (e.g. type "create space Personal" or click + Add Vault).',
+            actionBadge: 'Vault required',
+          })
+          toast.info('Create a Vault Space first before logging screenshots.')
+          return
+        }
         const parsed = parseScreenshotIntent(prompt, vault.spaces.value)
         if (!vault.spaces.value.includes(parsed.category)) {
-          vault.addSpace(parsed.category)
+          parsed.category = vault.spaces.value[0]!
         }
         vault.addMemory({
           title: parsed.title,
