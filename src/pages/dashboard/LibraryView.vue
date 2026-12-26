@@ -7,7 +7,10 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
+  Cloud,
   GalleryHorizontalEnd,
+  HardDrive,
   Hash,
   LayoutGrid,
   MapPin,
@@ -15,6 +18,7 @@ import {
   Plus,
   Scan,
   Search,
+  Share2,
   SlidersHorizontal,
   Tag,
   Trash2,
@@ -26,6 +30,7 @@ import BasePagination from '@/components/ui/BasePagination.vue'
 import BaseSelect, { type BaseSelectOption } from '@/components/ui/BaseSelect.vue'
 import BaseTabs, { type BaseTabItem } from '@/components/ui/BaseTabs.vue'
 import EditMemoryModal from '@/components/dashboard/EditMemoryModal.vue'
+import ShareMemoryModal from '@/components/dashboard/ShareMemoryModal.vue'
 import { useVaultStore, type DemoMemory, type TimeRangeFilter } from '@/composables/useVaultStore'
 import { getDetailBadgeIcon, type MemoryDetailKind } from '@/utils/memoryDetails'
 
@@ -33,6 +38,7 @@ const route = useRoute()
 const router = useRouter()
 const {
   userName,
+  isGuestMode,
   memories,
   spaces,
   filterMemories,
@@ -56,6 +62,7 @@ const inspectorRef = ref<HTMLElement | null>(null)
 
 // CRUD Modal States
 const editingMemory = ref<DemoMemory | null>(null)
+const sharingMemory = ref<DemoMemory | null>(null)
 const deletingMemory = ref<DemoMemory | null>(null)
 
 // Vault Space CRUD Modal States
@@ -116,7 +123,7 @@ function confirmDeleteSpaceModal() {
   deleteSpace(target)
   deletingSpace.value = null
   if (activeSpace.value.toLowerCase() === target.toLowerCase()) {
-    router.replace('/dashboard')
+    router.replace('/dashboard/library')
   }
 }
 
@@ -127,12 +134,17 @@ function countMemoriesInSpace(spaceName: string) {
 const viewTabs: BaseTabItem[] = [
   { id: 'grid', label: 'Grid', icon: LayoutGrid },
   { id: 'slides', label: 'Slides', icon: GalleryHorizontalEnd },
+  { id: 'feed', label: 'Feed', icon: Clapperboard },
   { id: 'vault-board', label: 'Vault Board', icon: Vault },
 ]
 
 function handleViewTabChange(tabId: string) {
   if (tabId === 'vault-board') {
     router.push('/dashboard/vault-board')
+    return
+  }
+  if (tabId === 'feed') {
+    router.push('/dashboard')
     return
   }
   viewMode.value = tabId
@@ -156,7 +168,7 @@ const spaceOptions = computed<BaseSelectOption[]>(() => [
 
 function handleSpaceChange(val: string) {
   if (!val) {
-    router.push('/dashboard')
+    router.push('/dashboard/library')
   } else {
     router.push(`/dashboard/space/${encodeURIComponent(val)}`)
   }
@@ -865,24 +877,54 @@ onBeforeUnmount(() => {
               {{ mem.notes }}
             </p>
 
-            <div class="mt-3.5 flex items-center justify-end gap-1.5 border-t border-slate-100 pt-3">
-              <BaseButton
-                variant="icon"
-                size="sm"
-                aria-label="Edit memory"
-                @click="editingMemory = mem"
+            <div class="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <span
+                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                :class="
+                  mem.isSynced && !isGuestMode
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-700'
+                "
+                :title="
+                  mem.isSynced && !isGuestMode
+                    ? 'Saved locally & synced to Cloud'
+                    : 'Saved locally on this device only'
+                "
               >
-                <Pencil class="h-3.5 w-3.5" />
-              </BaseButton>
-              <BaseButton
-                variant="icon"
-                size="sm"
-                aria-label="Delete memory"
-                class="hover:!border-rose-200 hover:!bg-rose-50 hover:!text-rose-600"
-                @click="deletingMemory = mem"
-              >
-                <Trash2 class="h-3.5 w-3.5" />
-              </BaseButton>
+                <Cloud v-if="mem.isSynced && !isGuestMode" class="h-3 w-3" />
+                <HardDrive v-else class="h-3 w-3" />
+                <span>{{ mem.isSynced && !isGuestMode ? 'Cloud Synced' : 'Local Only' }}</span>
+              </span>
+
+              <div class="flex items-center gap-1.5">
+                <BaseButton
+                  variant="icon"
+                  size="sm"
+                  :title="mem.isSynced && !isGuestMode ? 'Share Cloud Memory' : 'Sync to Cloud to Share'"
+                  aria-label="Share memory"
+                  :class="mem.shareToken ? '!border-emerald-200 !bg-emerald-50 !text-emerald-700' : ''"
+                  @click="sharingMemory = mem"
+                >
+                  <Share2 class="h-3.5 w-3.5" />
+                </BaseButton>
+                <BaseButton
+                  variant="icon"
+                  size="sm"
+                  aria-label="Edit memory"
+                  @click="editingMemory = mem"
+                >
+                  <Pencil class="h-3.5 w-3.5" />
+                </BaseButton>
+                <BaseButton
+                  variant="icon"
+                  size="sm"
+                  aria-label="Delete memory"
+                  class="hover:!border-rose-200 hover:!bg-rose-50 hover:!text-rose-600"
+                  @click="deletingMemory = mem"
+                >
+                  <Trash2 class="h-3.5 w-3.5" />
+                </BaseButton>
+              </div>
             </div>
           </div>
         </article>
@@ -902,6 +944,13 @@ onBeforeUnmount(() => {
       :spaces="spaces"
       @close="editingMemory = null"
       @save="handleSaveEdit"
+    />
+
+    <!-- Share Cloud Memory Modal -->
+    <ShareMemoryModal
+      :open="Boolean(sharingMemory)"
+      :memory="sharingMemory"
+      @close="sharingMemory = null"
     />
 
     <!-- Delete Confirmation Modal -->
