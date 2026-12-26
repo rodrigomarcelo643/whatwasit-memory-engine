@@ -1,41 +1,14 @@
 import { computed, ref } from 'vue'
+import type {
+  AccessPermissionState,
+  DesktopCaptureSource,
+  DetectedDesktopScreenshot,
+  FileSystemDirectoryHandleLike,
+  ShowDirectoryPickerFn,
+} from '@/@types/desktop'
 import { useVaultStore } from '@/composables/useVaultStore'
 
-export type DesktopCaptureSource =
-  | 'Snipping Tool (Desktop)'
-  | 'Screenshots Folder'
-  | 'Screen Capture'
-  | 'Clipboard Paste'
-
-export type AccessPermissionState = 'granted' | 'prompt' | 'denied' | 'unsupported'
-
-export interface DetectedDesktopScreenshot {
-  id: string
-  fingerprint: string
-  dataUrl: string
-  fileName: string
-  source: DesktopCaptureSource
-  detectedAt: string
-  sizeKb: number
-}
-
-interface FileSystemFileHandleLike {
-  kind: 'file'
-  name: string
-  getFile: () => Promise<File>
-}
-
-interface FileSystemDirectoryHandleLike {
-  kind: 'directory'
-  name: string
-  values: () => AsyncIterable<FileSystemFileHandleLike | { kind: 'directory'; name: string }>
-}
-
-type ShowDirectoryPickerFn = (options?: {
-  id?: string
-  mode?: 'read' | 'readwrite'
-  startIn?: string
-}) => Promise<FileSystemDirectoryHandleLike>
+export type { AccessPermissionState, DesktopCaptureSource, DetectedDesktopScreenshot }
 
 const CLIPBOARD_OPT_IN_KEY = 'whatwasit_desktop_clipboard_watch'
 const AUTO_SAVE_OS_KEY = 'whatwasit_desktop_autosave_os'
