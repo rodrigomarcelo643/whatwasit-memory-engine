@@ -136,10 +136,12 @@ function handleAuthRoutes(PDO $db, string $method, array $segments): void
             'requiresVerification' => true,
             'email' => $email,
             'mailSent' => $v['mailSent'],
-            'message' => 'Account created! Enter the 6-digit code sent to your email to unlock your Memory Vault.',
+            'message' => $v['mailSent']
+                ? 'Account created! Enter the 6-digit code sent to your email to unlock your Memory Vault.'
+                : 'Account created, but we could not deliver the verification email. Please check your email address and tap Resend code.',
         ];
-        if ($cfg['app_debug']) {
-            $resp['devVerificationCode'] = $v['code'];
+        if (!$v['mailSent'] && $cfg['app_debug'] && !empty($v['mailError'])) {
+            $resp['mailError'] = $v['mailError'];
         }
         jsonResponse($resp, 201);
     }
@@ -202,15 +204,13 @@ function handleAuthRoutes(PDO $db, string $method, array $segments): void
         }
 
         $v = createEmailVerificationCode($db, (int) $user['id'], $email, (string) ($user['display_name'] ?? ''));
-        $cfg = require __DIR__ . '/../config/env.php';
-        $resp = [
-            'mailSent' => $v['mailSent'],
-            'message' => 'New 6-digit verification code sent to your email.',
-        ];
-        if ($cfg['app_debug']) {
-            $resp['devVerificationCode'] = $v['code'];
+        if (!$v['mailSent']) {
+            jsonError('Could not send verification email right now. Please try again in a moment.', 502);
         }
-        jsonResponse($resp);
+        jsonResponse([
+            'mailSent' => true,
+            'message' => 'New 6-digit verification code sent to your email.',
+        ]);
     }
 
     // POST /api/auth/google — verifies Google OAuth credential / access token against GOOGLE_CLIENT_ID
