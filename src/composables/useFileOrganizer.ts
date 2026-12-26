@@ -1,53 +1,28 @@
 import { computed, ref } from 'vue'
+import type {
+  FsDirHandle,
+  FsFileHandle,
+  OrganizedCategory,
+  OrganizedFileEntry,
+  OrganizeMode,
+  OrganizerNameRule,
+  OrganizerPreferences,
+} from '@/@types/files'
 import { useToast } from '@/composables/useToast'
 
-export type OrganizedCategory =
-  | 'PDFs & Documents'
-  | 'Images & Screenshots'
-  | 'Videos & Audio'
-  | 'Archives & Installers'
-  | 'Other Files'
-
-export interface OrganizedFileEntry {
-  id: string
-  originalName: string
-  organizedName: string
-  category: OrganizedCategory | string
-  monthFolder: string
-  dayPrefix: string
-  relativePath: string
-  fullPath?: string
-  sizeBytes: number
-  ext: string
-  organizedAt: string
-  previewUrl?: string
-}
-
-interface FsWritable {
-  write: (data: Blob | ArrayBuffer | string) => Promise<void>
-  close: () => Promise<void>
-}
-interface FsFileHandle {
-  kind: 'file'
-  name: string
-  getFile: () => Promise<File>
-  createWritable: () => Promise<FsWritable>
-}
-interface FsDirHandle {
-  kind: 'directory'
-  name: string
-  values: () => AsyncIterable<FsFileHandle | FsDirHandle>
-  getDirectoryHandle: (name: string, opts?: { create?: boolean }) => Promise<FsDirHandle>
-  getFileHandle: (name: string, opts?: { create?: boolean }) => Promise<FsFileHandle>
-  removeEntry: (name: string) => Promise<void>
-  queryPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>
-  requestPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>
+export type {
+  OrganizedCategory,
+  OrganizedFileEntry,
+  OrganizeMode,
+  OrganizerNameRule,
+  OrganizerPreferences,
 }
 
 const IDB_NAME = 'whatwasit_organizer_handles'
 const IDB_STORE = 'handles'
 const IDB_KEY = 'downloads_source_dir'
 const META_KEY = 'whatwasit_organizer_meta'
+const PREFS_KEY = 'whatwasit_organizer_prefs_v1'
 
 const EXT_CATEGORY_MAP: Record<string, OrganizedCategory> = {
   pdf: 'PDFs & Documents',
@@ -95,10 +70,97 @@ export const ORGANIZED_CATEGORIES: OrganizedCategory[] = [
   'Other Files',
 ]
 
+const DEFAULT_PREFS: OrganizerPreferences = {
+  mode: 'by-name',
+  rootFolderName: 'Organized-Files',
+  addDatePrefix: false,
+  groupByFirstLetter: true,
+  nameRules: [
+    { id: 'rule-receipts', keyword: 'receipt, invoice, bill, payment', folderName: 'Receipts' },
+    { id: 'rule-work', keyword: 'resume, cv, report, doc, contract', folderName: 'Work & Docs' },
+    { id: 'rule-snips', keyword: 'screenshot, snip, capture, img', folderName: 'Screenshots' },
+  ],
+}
+
+function stripIllegalPathChars(name: string): string {
+  const withoutControl = Array.from(name)
+    .filter((ch) => ch.charCodeAt(0) >= 32)
+    .join('')
+  return withoutControl
+    .replace(/[<>:"/\\|?*]/g, '')
+    .trim()
+    .replace(/\.+$/, '')
+}
+
+export function sanitizeFolderName(name: string, fallback = 'Download Files'): string {
+  return stripIllegalPathChars(name) || fallback
+}
+
+export function sanitizeFileName(name: string, fallback: string): string {
+  return stripIllegalPathChars(name) || fallback
+}
+
+function loadPrefs(): OrganizerPreferences {
+  if (typeof window === 'undefined')
+    return { ...DEFAULT_PREFS, nameRules: [...DEFAULT_PREFS.nameRules] }
+  try {
+    const raw = localStorage.getItem(PREFS_KEY)
+    if (!raw) return { ...DEFAULT_PREFS, nameRules: [...DEFAULT_PREFS.nameRules] }
+    const parsed = JSON.parse(raw) as Partial<OrganizerPreferences>
+    return {
+      mode:
+        parsed.mode === 'by-name' || parsed.mode === 'by-type' || parsed.mode === 'by-date-type'
+          ? parsed.mode
+          : DEFAULT_PREFS.mode,
+      rootFolderName: sanitizeFolderName(parsed.rootFolderName || DEFAULT_PREFS.rootFolderName),
+      addDatePrefix: Boolean(parsed.addDatePrefix),
+      groupByFirstLetter:
+        typeof parsed.groupByFirstLetter === 'boolean' ? parsed.groupByFirstLetter : true,
+      nameRules: Array.isArray(parsed.nameRules) ? parsed.nameRules : [...DEFAULT_PREFS.nameRules],
+    }
+  } catch {
+    return { ...DEFAULT_PREFS, nameRules: [...DEFAULT_PREFS.nameRules] }
+  }
+}
+
+function savePrefs(prefs: OrganizerPreferences) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function classifyFileName(fileName: string): OrganizedCategory {
   const parts = fileName.split('.')
   const ext = parts.length > 1 ? (parts.pop() || '').toLowerCase() : ''
   return EXT_CATEGORY_MAP[ext] ?? 'Other Files'
+}
+
+export function resolveFolderForFile(fileName: string, prefs: OrganizerPreferences): string {
+  if (prefs.mode === 'by-name') {
+    const lower = fileName.toLowerCase()
+    for (const rule of prefs.nameRules) {
+      const folder = sanitizeFolderName(rule.folderName, '')
+      if (!folder) continue
+      const keywords = rule.keyword
+        .split(',')
+        .map((k) => k.trim().toLowerCase())
+        .filter(Boolean)
+      if (keywords.some((kw) => lower.includes(kw))) {
+        return folder
+      }
+    }
+
+    if (prefs.groupByFirstLetter) {
+      const stripped = fileName.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, '').trim()
+      const firstChar = stripped.charAt(0).toUpperCase()
+      if (/^[A-Z]$/.test(firstChar)) return firstChar
+      return '0-9 & Symbols'
+    }
+  }
+
+  return classifyFileName(fileName)
 }
 
 export function formatBytesCompact(bytes: number): string {
@@ -129,6 +191,7 @@ function getDateParts(ms: number) {
 }
 
 // Singleton reactive state
+const organizerPrefs = ref<OrganizerPreferences>(loadPrefs())
 const isConnected = ref(false)
 const needsResume = ref(false)
 const connectionMode = ref<'electron' | 'browser-fs' | 'none'>('none')
@@ -176,7 +239,7 @@ async function saveBrowserHandle(handle: FsDirHandle) {
       META_KEY,
       JSON.stringify({
         sourceFolderLabel: handle.name,
-        outputFolderLabel: `${handle.name}/WhatWasIT-Organized`,
+        outputFolderLabel: `${handle.name}/${organizerPrefs.value.rootFolderName}`,
       }),
     )
   } catch {
@@ -215,39 +278,90 @@ async function clearBrowserHandle() {
 
 async function listBrowserOrganizedTree(root: FsDirHandle): Promise<OrganizedFileEntry[]> {
   const results: OrganizedFileEntry[] = []
+  const rootName = sanitizeFolderName(organizerPrefs.value.rootFolderName)
   let outRoot: FsDirHandle
   try {
-    outRoot = await root.getDirectoryHandle('WhatWasIT-Organized', { create: false })
+    outRoot = await root.getDirectoryHandle(rootName, { create: false })
   } catch {
-    return []
+    // Fallback to legacy folder name if user hasn't migrated yet
+    if (rootName !== 'WhatWasIT-Organized') {
+      try {
+        outRoot = await root.getDirectoryHandle('WhatWasIT-Organized', { create: false })
+      } catch {
+        return []
+      }
+    } else {
+      return []
+    }
   }
 
-  for await (const monthEntry of outRoot.values()) {
-    if (monthEntry.kind !== 'directory') continue
-    for await (const catEntry of monthEntry.values()) {
-      if (catEntry.kind !== 'directory') continue
-      for await (const fileEntry of catEntry.values()) {
-        if (fileEntry.kind !== 'file') continue
-        const file = await fileEntry.getFile()
-        const ext = (fileEntry.name.split('.').pop() || '').toLowerCase()
+  for await (const level1 of outRoot.values()) {
+    if (level1.kind === 'file') {
+      const file = await level1.getFile()
+      const { monthFolder, dayPrefix } = getDateParts(file.lastModified)
+      const ext = (level1.name.split('.').pop() || '').toLowerCase()
+      results.push({
+        id: `${rootName}-root-${level1.name}`,
+        originalName: level1.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
+        organizedName: level1.name,
+        category: 'Root',
+        monthFolder,
+        dayPrefix,
+        relativePath: level1.name,
+        sizeBytes: file.size,
+        ext,
+        organizedAt: new Date(file.lastModified).toISOString(),
+      })
+      continue
+    }
+
+    if (level1.kind !== 'directory') continue
+    const isMonthDir = /^\d{4}-\d{2}$/.test(level1.name)
+
+    for await (const level2 of level1.values()) {
+      if (level2.kind === 'file') {
+        const file = await level2.getFile()
+        const { monthFolder, dayPrefix } = getDateParts(file.lastModified)
+        const ext = (level2.name.split('.').pop() || '').toLowerCase()
         results.push({
-          id: `${monthEntry.name}-${catEntry.name}-${fileEntry.name}`,
-          originalName: fileEntry.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
-          organizedName: fileEntry.name,
-          category: catEntry.name,
-          monthFolder: monthEntry.name,
-          dayPrefix: fileEntry.name.slice(0, 10),
-          relativePath: `${monthEntry.name}/${catEntry.name}/${fileEntry.name}`,
+          id: `${level1.name}-${level2.name}`,
+          originalName: level2.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
+          organizedName: level2.name,
+          category: level1.name,
+          monthFolder: isMonthDir ? level1.name : monthFolder,
+          dayPrefix,
+          relativePath: `${level1.name}/${level2.name}`,
           sizeBytes: file.size,
           ext,
           organizedAt: new Date(file.lastModified).toISOString(),
         })
+      } else if (level2.kind === 'directory') {
+        for await (const level3 of level2.values()) {
+          if (level3.kind !== 'file') continue
+          const file = await level3.getFile()
+          const { monthFolder, dayPrefix } = getDateParts(file.lastModified)
+          const ext = (level3.name.split('.').pop() || '').toLowerCase()
+          results.push({
+            id: `${level1.name}-${level2.name}-${level3.name}`,
+            originalName: level3.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
+            organizedName: level3.name,
+            category: level2.name,
+            monthFolder: isMonthDir ? level1.name : monthFolder,
+            dayPrefix,
+            relativePath: `${level1.name}/${level2.name}/${level3.name}`,
+            sizeBytes: file.size,
+            ext,
+            organizedAt: new Date(file.lastModified).toISOString(),
+          })
+        }
       }
     }
   }
 
   return results.sort((a, b) => b.organizedAt.localeCompare(a.organizedAt))
 }
+
+// Adding Next Browser Sequence
 
 async function nextBrowserSequence(catDir: FsDirHandle, dayPrefix: string): Promise<string> {
   let maxSeq = 0
@@ -260,8 +374,27 @@ async function nextBrowserSequence(catDir: FsDirHandle, dayPrefix: string): Prom
   return String(maxSeq + 1).padStart(3, '0')
 }
 
+async function ensureUniqueBrowserFileName(dir: FsDirHandle, desiredName: string): Promise<string> {
+  const existing = new Set<string>()
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'file') existing.add(entry.name.toLowerCase())
+  }
+  if (!existing.has(desiredName.toLowerCase())) return desiredName
+
+  const dotIdx = desiredName.lastIndexOf('.')
+  const base = dotIdx > 0 ? desiredName.slice(0, dotIdx) : desiredName
+  const ext = dotIdx > 0 ? desiredName.slice(dotIdx) : ''
+  let n = 2
+  while (existing.has(`${base} (${n})${ext}`.toLowerCase())) {
+    n++
+  }
+  return `${base} (${n})${ext}`
+}
+
 async function scanAndOrganizeBrowserDir(root: FsDirHandle): Promise<OrganizedFileEntry[]> {
-  const outRoot = await root.getDirectoryHandle('WhatWasIT-Organized', { create: true })
+  const prefs = organizerPrefs.value
+  const rootName = sanitizeFolderName(prefs.rootFolderName)
+  const outRoot = await root.getDirectoryHandle(rootName, { create: true })
   const moved: OrganizedFileEntry[] = []
 
   const looseFiles: FsFileHandle[] = []
@@ -274,17 +407,28 @@ async function scanAndOrganizeBrowserDir(root: FsDirHandle): Promise<OrganizedFi
   for (const fileHandle of looseFiles) {
     try {
       const file = await fileHandle.getFile()
-      const category = classifyFileName(file.name)
+      const targetFolder = resolveFolderForFile(file.name, prefs)
       const { monthFolder, dayPrefix } = getDateParts(file.lastModified)
 
-      const monthDir = await outRoot.getDirectoryHandle(monthFolder, { create: true })
-      const catDir = await monthDir.getDirectoryHandle(category, { create: true })
+      let destDir: FsDirHandle
+      let relPrefix: string
+      if (prefs.mode === 'by-date-type') {
+        const monthDir = await outRoot.getDirectoryHandle(monthFolder, { create: true })
+        destDir = await monthDir.getDirectoryHandle(targetFolder, { create: true })
+        relPrefix = `${monthFolder}/${targetFolder}`
+      } else {
+        destDir = await outRoot.getDirectoryHandle(targetFolder, { create: true })
+        relPrefix = targetFolder
+      }
 
       const alreadyDated = /^\d{4}-\d{2}-\d{2}_\d{3}_/.test(file.name)
-      const seq = alreadyDated ? '' : `${dayPrefix}_${await nextBrowserSequence(catDir, dayPrefix)}_`
-      const finalName = alreadyDated ? file.name : `${seq}${file.name}`
+      const rawFinalName =
+        prefs.addDatePrefix && !alreadyDated
+          ? `${dayPrefix}_${await nextBrowserSequence(destDir, dayPrefix)}_${file.name}`
+          : file.name
+      const finalName = await ensureUniqueBrowserFileName(destDir, rawFinalName)
 
-      const destHandle = await catDir.getFileHandle(finalName, { create: true })
+      const destHandle = await destDir.getFileHandle(finalName, { create: true })
       const writable = await destHandle.createWritable()
       await writable.write(await file.arrayBuffer())
       await writable.close()
@@ -297,10 +441,10 @@ async function scanAndOrganizeBrowserDir(root: FsDirHandle): Promise<OrganizedFi
         id: `org-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         originalName: file.name,
         organizedName: finalName,
-        category,
+        category: targetFolder,
         monthFolder,
         dayPrefix,
-        relativePath: `${monthFolder}/${category}/${finalName}`,
+        relativePath: `${relPrefix}/${finalName}`,
         sizeBytes: file.size,
         ext,
         organizedAt: new Date().toISOString(),
@@ -316,6 +460,25 @@ async function scanAndOrganizeBrowserDir(root: FsDirHandle): Promise<OrganizedFi
   return moved
 }
 
+async function syncPrefsToElectron() {
+  const electron = typeof window !== 'undefined' ? window.whatwasitElectron : undefined
+  if (electron?.isElectron && electron.organizerSetConfig) {
+    try {
+      const state = await electron.organizerSetConfig({
+        mode: organizerPrefs.value.mode,
+        rootFolderName: sanitizeFolderName(organizerPrefs.value.rootFolderName),
+        addDatePrefix: organizerPrefs.value.addDatePrefix,
+        groupByFirstLetter: organizerPrefs.value.groupByFirstLetter,
+        nameRules: organizerPrefs.value.nameRules.map((r) => ({ ...r })),
+      })
+      if (state.outputDir) outputFolderLabel.value = state.outputDir
+      if (Array.isArray(state.files)) organizedFiles.value = state.files
+    } catch {
+      // Ignore if not connected yet
+    }
+  }
+}
+
 async function hydrateOrganizer() {
   if (initialized || typeof window === 'undefined') return
   initialized = true
@@ -324,6 +487,7 @@ async function hydrateOrganizer() {
   if (electron?.isElectron && electron.organizerListFiles) {
     connectionMode.value = 'electron'
     try {
+      await syncPrefsToElectron()
       const state = await electron.organizerListFiles()
       if (state.sourceDir) {
         isConnected.value = true
@@ -337,7 +501,10 @@ async function hydrateOrganizer() {
           recentActivity.value.unshift(rec)
           if (recentActivity.value.length > 40) recentActivity.value.pop()
           organizedFiles.value = [rec, ...organizedFiles.value.filter((f) => f.id !== rec.id)]
-          lastScanAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          lastScanAt.value = new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
         })
       }
     } catch {
@@ -362,7 +529,7 @@ async function hydrateOrganizer() {
   if (!saved) return
   browserDirHandle = saved
   sourceFolderLabel.value = saved.name
-  outputFolderLabel.value = `${saved.name}/WhatWasIT-Organized`
+  outputFolderLabel.value = `${saved.name}/${organizerPrefs.value.rootFolderName}`
   connectionMode.value = 'browser-fs'
 
   try {
@@ -386,8 +553,12 @@ export function useFileOrganizer() {
   void hydrateOrganizer()
   const toast = useToast()
 
-  const isElectronApp = computed(() => Boolean(typeof window !== 'undefined' && window.whatwasitElectron?.isElectron))
-  const isBrowserFsSupported = computed(() => typeof window !== 'undefined' && 'showDirectoryPicker' in window)
+  const isElectronApp = computed(() =>
+    Boolean(typeof window !== 'undefined' && window.whatwasitElectron?.isElectron),
+  )
+  const isBrowserFsSupported = computed(
+    () => typeof window !== 'undefined' && 'showDirectoryPicker' in window,
+  )
 
   const totalSizeBytes = computed(() =>
     organizedFiles.value.reduce((acc, f) => acc + (f.sizeBytes || 0), 0),
@@ -395,11 +566,28 @@ export function useFileOrganizer() {
 
   const categoryCounts = computed(() => {
     const map: Record<string, number> = {}
-    for (const c of ORGANIZED_CATEGORIES) map[c] = 0
     for (const f of organizedFiles.value) {
       map[f.category] = (map[f.category] ?? 0) + 1
     }
     return map
+  })
+
+  // Dynamic folder list: includes custom name-rule folders + any folders present on disk
+  const availableFolders = computed(() => {
+    const set = new Set<string>()
+    for (const f of organizedFiles.value) {
+      if (f.category) set.add(f.category)
+    }
+    if (set.size === 0) {
+      if (organizerPrefs.value.mode === 'by-name') {
+        for (const r of organizerPrefs.value.nameRules) {
+          if (r.folderName.trim()) set.add(r.folderName.trim())
+        }
+      } else {
+        for (const c of ORGANIZED_CATEGORIES) set.add(c)
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
   })
 
   const availableMonths = computed(() =>
@@ -408,10 +596,135 @@ export function useFileOrganizer() {
     ),
   )
 
+  async function updateOrganizerPrefs(patch: Partial<OrganizerPreferences>) {
+    const next: OrganizerPreferences = {
+      ...organizerPrefs.value,
+      ...patch,
+      rootFolderName: sanitizeFolderName(
+        patch.rootFolderName ?? organizerPrefs.value.rootFolderName,
+      ),
+      nameRules: patch.nameRules ?? organizerPrefs.value.nameRules,
+    }
+    organizerPrefs.value = next
+    savePrefs(next)
+
+    if (sourceFolderLabel.value && connectionMode.value === 'browser-fs') {
+      outputFolderLabel.value = `${sourceFolderLabel.value}/${next.rootFolderName}`
+      if (browserDirHandle) {
+        await saveBrowserHandle(browserDirHandle)
+        organizedFiles.value = await listBrowserOrganizedTree(browserDirHandle)
+      }
+    } else if (connectionMode.value === 'electron') {
+      await syncPrefsToElectron()
+    }
+    toast.success('Organization rules updated.', 'Local Vault Settings')
+  }
+
+  async function addNameRule(keyword: string, folderName: string) {
+    const kw = keyword.trim()
+    const folder = sanitizeFolderName(folderName, '')
+    if (!kw || !folder) return
+    const nextRules: OrganizerNameRule[] = [
+      ...organizerPrefs.value.nameRules,
+      { id: `rule-${Date.now()}`, keyword: kw, folderName: folder },
+    ]
+    await updateOrganizerPrefs({ nameRules: nextRules })
+  }
+
+  async function removeNameRule(id: string) {
+    const nextRules = organizerPrefs.value.nameRules.filter((r) => r.id !== id)
+    await updateOrganizerPrefs({ nameRules: nextRules })
+  }
+
+  /**
+   * Renames and/or moves an organized file directly on disk (Browser FS or Electron).
+   */
+  async function editOrganizedFile(
+    file: OrganizedFileEntry,
+    patch: { newName: string; newFolder: string },
+  ): Promise<boolean> {
+    const safeName = sanitizeFileName(patch.newName, file.organizedName)
+    const safeFolder = sanitizeFolderName(patch.newFolder, file.category)
+    if (safeName === file.organizedName && safeFolder === file.category) {
+      return true
+    }
+
+    const electron = window.whatwasitElectron
+    if (connectionMode.value === 'electron' && electron?.organizerEditFile && file.fullPath) {
+      try {
+        const res = await electron.organizerEditFile({
+          fullPath: file.fullPath,
+          newName: safeName,
+          newFolder: safeFolder,
+        })
+        if (!res.ok) {
+          toast.error(res.error || 'Could not update file on disk.')
+          return false
+        }
+        organizedFiles.value = res.files
+        toast.success(`Updated "${safeName}" in ${safeFolder}.`, 'File Updated')
+        return true
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Unable to edit file.')
+        return false
+      }
+    }
+
+    if (browserDirHandle) {
+      try {
+        const rootName = sanitizeFolderName(organizerPrefs.value.rootFolderName)
+        let outRoot: FsDirHandle
+        try {
+          outRoot = await browserDirHandle.getDirectoryHandle(rootName, { create: false })
+        } catch {
+          outRoot = await browserDirHandle.getDirectoryHandle('WhatWasIT-Organized', {
+            create: true,
+          })
+        }
+
+        // Locate the source parent directory from relativePath
+        const parts = file.relativePath.split('/').filter(Boolean)
+        const oldFileName = parts.pop() || file.organizedName
+        let srcDir = outRoot
+        for (const seg of parts) {
+          srcDir = await srcDir.getDirectoryHandle(seg, { create: false })
+        }
+
+        const srcHandle = await srcDir.getFileHandle(oldFileName, { create: false })
+        const srcBlob = await srcHandle.getFile()
+
+        // Resolve destination folder directly under outRoot
+        const destDir = await outRoot.getDirectoryHandle(safeFolder, { create: true })
+        const uniqueDestName =
+          srcDir === destDir && safeName.toLowerCase() === oldFileName.toLowerCase()
+            ? safeName
+            : await ensureUniqueBrowserFileName(destDir, safeName)
+
+        const destHandle = await destDir.getFileHandle(uniqueDestName, { create: true })
+        const writable = await destHandle.createWritable()
+        await writable.write(await srcBlob.arrayBuffer())
+        await writable.close()
+
+        // Delete old entry after copy succeeds
+        await srcDir.removeEntry(oldFileName)
+
+        organizedFiles.value = await listBrowserOrganizedTree(browserDirHandle)
+        toast.success(`Updated "${uniqueDestName}" in ${safeFolder}.`, 'File Updated')
+        return true
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Unable to edit file on device.')
+        return false
+      }
+    }
+
+    return false
+  }
+
   async function connectDefaultDownloads(): Promise<boolean> {
     organizerError.value = null
     const electron = window.whatwasitElectron
     if (electron?.isElectron && electron.organizerConnectDownloads) {
+      await syncPrefsToElectron()
       const state = await electron.organizerConnectDownloads()
       connectionMode.value = 'electron'
       isConnected.value = true
@@ -430,6 +743,7 @@ export function useFileOrganizer() {
     organizerError.value = null
     const electron = window.whatwasitElectron
     if (electron?.isElectron && electron.organizerPickFolder) {
+      await syncPrefsToElectron()
       const state = await electron.organizerPickFolder()
       if (!state) return false
       connectionMode.value = 'electron'
@@ -445,7 +759,11 @@ export function useFileOrganizer() {
 
     const picker = (
       window as unknown as {
-        showDirectoryPicker?: (opts?: { id?: string; mode?: 'read' | 'readwrite'; startIn?: string }) => Promise<FsDirHandle>
+        showDirectoryPicker?: (opts?: {
+          id?: string
+          mode?: 'read' | 'readwrite'
+          startIn?: string
+        }) => Promise<FsDirHandle>
       }
     ).showDirectoryPicker
     if (!picker) {
@@ -465,7 +783,7 @@ export function useFileOrganizer() {
       isConnected.value = true
       needsResume.value = false
       sourceFolderLabel.value = handle.name
-      outputFolderLabel.value = `${handle.name}/WhatWasIT-Organized`
+      outputFolderLabel.value = `${handle.name}/${organizerPrefs.value.rootFolderName}`
       await saveBrowserHandle(handle)
       organizedFiles.value = await listBrowserOrganizedTree(handle)
       toast.success(`Connected to "${handle.name}"`, 'Device Folder Connected')
@@ -501,12 +819,13 @@ export function useFileOrganizer() {
     try {
       const electron = window.whatwasitElectron
       if (connectionMode.value === 'electron' && electron?.organizerScanNow) {
+        await syncPrefsToElectron()
         const res = await electron.organizerScanNow()
         organizedFiles.value = res.files
         lastScanAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         if (res.movedCount > 0) {
           toast.success(
-            `Organized ${res.movedCount} ${res.movedCount === 1 ? 'file' : 'files'} into dated category folders.`,
+            `Organized ${res.movedCount} ${res.movedCount === 1 ? 'file' : 'files'} into ${organizerPrefs.value.rootFolderName}.`,
             'Files Organized',
           )
         } else {
@@ -521,7 +840,7 @@ export function useFileOrganizer() {
         lastScanAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         if (moved.length > 0) {
           toast.success(
-            `Organized ${moved.length} ${moved.length === 1 ? 'file' : 'files'} into YYYY-MM / Category folders.`,
+            `Organized ${moved.length} ${moved.length === 1 ? 'file' : 'files'} into ${organizerPrefs.value.rootFolderName}.`,
             'Files Organized',
           )
         } else {
@@ -567,12 +886,15 @@ export function useFileOrganizer() {
           void scanAndOrganizeBrowserDir(browserDirHandle).then(async (moved) => {
             if (moved.length > 0 && browserDirHandle) {
               organizedFiles.value = await listBrowserOrganizedTree(browserDirHandle)
-              lastScanAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              lastScanAt.value = new Date().toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              })
             }
           })
         }
       }, 5000)
-      toast.success('Live Watch ON — checking for new PDFs, PNGs & JPGs every 5s.')
+      toast.success('Live Watch ON — checking for new files every 5s.')
     } else {
       toast.info('Live Watch paused.')
     }
@@ -607,6 +929,7 @@ export function useFileOrganizer() {
   }
 
   return {
+    organizerPrefs,
     isElectronApp,
     isBrowserFsSupported,
     isConnected,
@@ -622,7 +945,12 @@ export function useFileOrganizer() {
     organizerError,
     totalSizeBytes,
     categoryCounts,
+    availableFolders,
     availableMonths,
+    updateOrganizerPrefs,
+    addNameRule,
+    removeNameRule,
+    editOrganizedFile,
     connectDefaultDownloads,
     pickFolderToOrganize,
     resumeBrowserFolder,
