@@ -122,7 +122,7 @@ function handleClick(event: MouseEvent) {
 
       <span
         v-if="showTagline"
-        class="mt-0.5 hidden text-[10px] font-semibold tracking-[0.14em] text-slate-500 uppercase sm:block"
+        class="mt-0.5 hidden whitespace-nowrap text-[10px] font-semibold tracking-[0.14em] text-slate-500 uppercase sm:block"
       >
         Personal Memory Engine
       </span>
