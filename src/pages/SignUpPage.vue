@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { CategoryPick, OnboardingStep } from '@/@types/landing'
 import { animate } from 'framer-motion/dom'
 import {
   ArrowLeft,
@@ -23,6 +24,7 @@ import {
   KeyRound,
   Laptop,
   Lightbulb,
+  Loader2,
   Lock,
   Mail,
   MapPin,
@@ -30,7 +32,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Smartphone,
-  Sparkles,
   UserRound,
   Utensils,
   WifiOff,
@@ -57,17 +58,23 @@ const props = withDefaults(
   },
 )
 
+const route = useRoute()
 const router = useRouter()
 const {
+  isAuthenticated,
+  isGuestMode,
+  userName,
+  userEmail,
   pendingGoogleSignup,
   isOfflineMode,
+  spaces,
+  addSpace,
   triggerVaultOpening,
   registerWithBackend,
   verifyEmailWithBackend,
   loginWithGoogleBackend,
   completeGoogleSignupWithBackend,
   clearPendingGoogleSignup,
-  upgradePlan,
   saveVaultLockSetting,
 } = useVaultStore()
 const {
@@ -80,13 +87,84 @@ const {
   pickFolderToOrganize,
 } = useFileOrganizer()
 const isRegistering = ref(false)
+const accountRegisteredEmail = ref<string | null>(null)
 const isGoogleLoading = ref(false)
 const isGoogleOnboarding = computed(() => Boolean(pendingGoogleSignup.value))
 const isEmailVerified = ref(!USE_BACKEND)
 const verificationCode = ref('')
+const verifyOtpDigits = ref<string[]>(['', '', '', '', '', ''])
+const verifyOtpRefs = ref<Array<HTMLInputElement | null>>([])
 const isVerifyingEmail = ref(false)
+const isResendingCode = ref(false)
+const resendCooldown = ref(0)
 const verificationError = ref<string | null>(null)
 const resendInfo = ref<string | null>(null)
+let resendTimer: ReturnType<typeof setInterval> | null = null
+
+function startResendCooldown(seconds = 60) {
+  if (resendTimer) clearInterval(resendTimer)
+  resendCooldown.value = seconds
+  resendTimer = setInterval(() => {
+    resendCooldown.value = Math.max(0, resendCooldown.value - 1)
+    if (resendCooldown.value === 0 && resendTimer) {
+      clearInterval(resendTimer)
+      resendTimer = null
+    }
+  }, 1000)
+}
+
+function setVerifyOtpRef(el: unknown, idx: number) {
+  verifyOtpRefs.value[idx] = el instanceof HTMLInputElement ? el : null
+}
+
+function syncVerificationCodeFromDigits() {
+  verificationCode.value = verifyOtpDigits.value.join('')
+}
+
+function handleVerifyOtpInput(idx: number, event: Event) {
+  const input = event.target as HTMLInputElement
+  const digits = input.value.replace(/\D/g, '')
+  if (!digits) {
+    verifyOtpDigits.value[idx] = ''
+    syncVerificationCodeFromDigits()
+    return
+  }
+
+  // Handle full 6-digit paste or multi-digit autofill
+  if (digits.length > 1) {
+    const slice = digits.slice(0, 6).split('')
+    for (let i = 0; i < 6; i++) {
+      verifyOtpDigits.value[i] = slice[i] ?? ''
+    }
+    syncVerificationCodeFromDigits()
+    const focusIdx = Math.min(5, slice.length - 1)
+    verifyOtpRefs.value[focusIdx]?.focus()
+    return
+  }
+
+  verifyOtpDigits.value[idx] = digits.charAt(0)
+  syncVerificationCodeFromDigits()
+  if (idx < 5) {
+    verifyOtpRefs.value[idx + 1]?.focus()
+  }
+}
+
+function handleVerifyOtpKeydown(idx: number, event: KeyboardEvent) {
+  if (event.key === 'Backspace' && !verifyOtpDigits.value[idx] && idx > 0) {
+    verifyOtpRefs.value[idx - 1]?.focus()
+  }
+}
+
+function handleVerifyOtpPaste(event: ClipboardEvent) {
+  const pasted = (event.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6)
+  if (!pasted) return
+  event.preventDefault()
+  for (let i = 0; i < 6; i++) {
+    verifyOtpDigits.value[i] = pasted[i] ?? ''
+  }
+  syncVerificationCodeFromDigits()
+  verifyOtpRefs.value[Math.min(5, pasted.length - 1)]?.focus()
+}
 
 const isPageSkeleton = ref(true)
 const pageShellRef = ref<HTMLElement | null>(null)
@@ -124,9 +202,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (skeletonTimer) clearTimeout(skeletonTimer)
+  if (resendTimer) clearInterval(resendTimer)
 })
-
-type OnboardingStep = 1 | 2 | 3 | 4 | 5
 
 const currentStep = ref<OnboardingStep>(1)
 const stepContainerRef = ref<HTMLElement | null>(null)
@@ -187,15 +264,6 @@ const primaryDevice = ref<'android' | 'ios' | 'web'>('android')
 const resurfacingFrequency = ref<'daily' | 'weekly' | 'biweekly' | 'off'>('weekly')
 
 // Step 3: Expandable Best Picks Categories for Dashboard
-interface CategoryPick {
-  id: string
-  name: string
-  hint: string
-  icon: Component
-  iconBg: string
-  custom?: boolean
-}
-
 const availableCategories = ref<CategoryPick[]>([
   { id: 'shopping', name: 'Shopping', hint: 'Shoes, gear & prices', icon: ShoppingBag, iconBg: 'bg-blue-50 text-brand-deep' },
   { id: 'places', name: 'Places', hint: 'Spots to visit', icon: MapPin, iconBg: 'bg-amber-50 text-amber-700' },
@@ -230,12 +298,17 @@ const stepLabels = [
 ]
 
 // Step 4: Storage, Vault PIN & Plan Setup
+const initialPlanParam = typeof route.query.plan === 'string' ? route.query.plan.toLowerCase() : ''
+const initialBillingParam = route.query.billing === 'yearly' ? 'yearly' : 'monthly'
 const localBrowserStorageConfirmed = ref(false)
 const enableCloudSync = ref(false)
 const enableVaultPin = ref(false)
 const vaultPin = ref('')
 const confirmVaultPin = ref('')
-const selectedPlanId = ref<VaultPlanId>('free')
+const selectedPlanId = ref<VaultPlanId>(
+  initialPlanParam === 'plus' || initialPlanParam === 'max' ? initialPlanParam : 'free',
+)
+const selectedBillingCycle = ref<'monthly' | 'yearly'>(initialBillingParam)
 const isConnectingLocalFolder = ref(false)
 
 watch(vaultPin, (val) => {
@@ -275,7 +348,7 @@ const planCards = [
   {
     id: 'plus' as VaultPlanId,
     badge: 'Popular',
-    icon: Sparkles,
+    icon: Cloud,
     highlights: ['Cloud Smart AI Boost', '5 GB Cloud Sync', 'Unlimited devices'],
   },
   {
@@ -469,7 +542,14 @@ async function finishOnboarding() {
 
   const bestPicks = selectedCategories.value.map((c) => c.name)
 
-  if (USE_BACKEND) {
+  const normalizedEmail = email.value.trim().toLowerCase()
+  const alreadyRegisteredThisSession =
+    accountRegisteredEmail.value === normalizedEmail ||
+    (isAuthenticated.value &&
+      !isGuestMode.value &&
+      userEmail.value.trim().toLowerCase() === normalizedEmail)
+
+  if (USE_BACKEND && !alreadyRegisteredThisSession) {
     isRegistering.value = true
     try {
       if (isGoogleOnboarding.value) {
@@ -481,6 +561,7 @@ async function finishOnboarding() {
           bestPicks,
         })
         isEmailVerified.value = true
+        accountRegisteredEmail.value = normalizedEmail
       } else {
         const res = await registerWithBackend({
           displayName: displayName.value.trim(),
@@ -491,10 +572,11 @@ async function finishOnboarding() {
           bestPicks,
         })
         isEmailVerified.value = !res.requiresVerification
-        if (res.devVerificationCode) {
-          console.info(
-            `[WhatWasIT? Local Dev Verification Code for ${email.value.trim()}]: ${res.devVerificationCode}`,
-          )
+        accountRegisteredEmail.value = normalizedEmail
+        if (res.requiresVerification) {
+          verifyOtpDigits.value = ['', '', '', '', '', '']
+          verificationCode.value = ''
+          startResendCooldown(60)
         }
       }
     } catch (err) {
@@ -508,14 +590,26 @@ async function finishOnboarding() {
       return
     }
     isRegistering.value = false
+  } else if (alreadyRegisteredThisSession) {
+    // User edited Best Picks or Storage/Plan from Step 5 — add any newly picked spaces without re-registering
+    if (
+      isAuthenticated.value &&
+      !isGuestMode.value &&
+      userEmail.value.trim().toLowerCase() === normalizedEmail
+    ) {
+      isEmailVerified.value = true
+    }
+    for (const pick of bestPicks) {
+      if (!spaces.value.some((s) => s.toLowerCase() === pick.toLowerCase())) {
+        addSpace(pick)
+      }
+    }
   }
 
-  // Apply user's Cloud Sync preference (optional), Vault PIN (optional), and chosen Plan
+  // Apply user's Cloud Sync preference (optional) and Vault PIN (optional).
+  // Paid plans (Plus / Max) are activated only after completing /checkout.
   isOfflineMode.value = !enableCloudSync.value
   if (isEmailVerified.value) {
-    if (selectedPlanId.value !== 'free') {
-      upgradePlan(selectedPlanId.value)
-    }
     if (enableVaultPin.value && /^\d{4}$/.test(vaultPin.value)) {
       try {
         await saveVaultLockSetting(true, vaultPin.value)
@@ -560,10 +654,8 @@ async function handleVerifyEmailCode() {
     await verifyEmailWithBackend(email.value.trim(), code)
     isEmailVerified.value = true
     resendInfo.value = null
-    // Persist chosen plan & optional Vault PIN now that the account is verified & authenticated
-    if (selectedPlanId.value !== 'free') {
-      upgradePlan(selectedPlanId.value)
-    }
+    // Persist optional Vault PIN now that the account is verified & authenticated.
+    // Paid plans proceed to /checkout next so payment activates the plan cleanly.
     if (enableVaultPin.value && /^\d{4}$/.test(vaultPin.value)) {
       try {
         await saveVaultLockSetting(true, vaultPin.value)
@@ -580,19 +672,28 @@ async function handleVerifyEmailCode() {
 }
 
 async function handleResendVerificationCode() {
+  if (isResendingCode.value || resendCooldown.value > 0) return
   verificationError.value = null
   resendInfo.value = null
+  isResendingCode.value = true
   try {
     const res = await api.resendVerification(email.value.trim())
-    resendInfo.value = res.message
-    if (res.devVerificationCode) {
-      console.info(
-        `[WhatWasIT? Local Dev Verification Code for ${email.value.trim()}]: ${res.devVerificationCode}`,
-      )
+    if (res.alreadyVerified) {
+      isEmailVerified.value = true
+      resendInfo.value = null
+      return
     }
+    verifyOtpDigits.value = ['', '', '', '', '', '']
+    verificationCode.value = ''
+    resendInfo.value = res.message
+    startResendCooldown(60)
+    await nextTick()
+    verifyOtpRefs.value[0]?.focus()
   } catch (err) {
     verificationError.value =
       err instanceof ApiError ? err.message : 'Unable to resend verification code.'
+  } finally {
+    isResendingCode.value = false
   }
 }
 
@@ -601,12 +702,33 @@ function enterDashboardWithVault() {
     verificationError.value = 'Please verify your real email address first before opening your vault.'
     return
   }
+
+  // If user chose a paid plan (Plus or Max) during signup, proceed seamlessly to Checkout -> Dashboard
+  if (selectedPlanId.value !== 'free') {
+    router.replace({
+      path: '/checkout',
+      query: {
+        plan: selectedPlanId.value,
+        billing: selectedBillingCycle.value,
+        source: 'signup',
+      },
+    })
+    return
+  }
+
+  const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  if (redirectPath.startsWith('/checkout')) {
+    router.replace(redirectPath)
+    return
+  }
+
   triggerVaultOpening(`Welcome, ${displayName.value.trim() || 'Explorer'}`)
-  router.push('/dashboard')
+  router.replace('/dashboard')
 }
 
 function handleModalSignIn(account: string) {
-  const label = account === 'Google Account' ? 'Welcome back' : `Welcome back, ${account.split('@')[0]}`
+  const name = userName.value.trim() || (account.includes('@') ? account.split('@')[0] : account)
+  const label = !name || name === 'Google Account' ? 'Welcome back' : `Welcome back, ${name}`
   triggerVaultOpening(label)
   router.push('/dashboard')
 }
@@ -622,29 +744,31 @@ function handleModalSignIn(account: string) {
       class="pointer-events-none fixed -top-32 right-0 -z-0 h-96 w-96 rounded-full bg-gradient-to-br from-brand-blue/14 via-brand-indigo/12 to-brand-purple/16 blur-3xl"
     />
 
-    <!-- Balanced 3-Column Onboarding Header -->
-    <header class="sticky top-0 z-30 border-b border-slate-200/75 bg-white/80 backdrop-blur-xl supports-[backdrop-filter]:bg-white/70">
-      <div class="mx-auto grid h-18 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6">
+    <!-- Responsive Public Onboarding Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-xl supports-[backdrop-filter]:bg-white/75">
+      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:h-18 sm:px-6">
         <!-- Left: Back to Home -->
-        <div class="flex items-center justify-start">
-          <BaseButton variant="ghost" size="sm" @click="router.push('/')">
+        <div class="flex shrink-0 items-center justify-start">
+          <BaseButton variant="ghost" size="sm" class="shrink-0 whitespace-nowrap !px-2 sm:!px-3" @click="router.push('/')">
             <ArrowLeft class="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
             <span class="hidden sm:inline">Back to Home</span>
           </BaseButton>
         </div>
 
         <!-- Center: Brand Logo -->
-        <div class="flex items-center justify-center">
-          <BrandLogo href="/" :show-tagline="false" />
+        <div class="flex min-w-0 items-center justify-center">
+          <div class="origin-center scale-90 sm:scale-100">
+            <BrandLogo href="/" :show-tagline="false" />
+          </div>
         </div>
 
         <!-- Right: Sign In Prompt -->
-        <div class="flex items-center justify-end gap-3">
+        <div class="flex shrink-0 items-center justify-end gap-2.5">
           <span class="hidden text-xs font-medium text-slate-500 md:inline">
             Already have an account?
           </span>
-          <BaseButton variant="secondary" size="sm" @click="isSignInOpen = true">
-            <UserRound class="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-brand-indigo" />
+          <BaseButton variant="secondary" size="sm" class="shrink-0 whitespace-nowrap" @click="isSignInOpen = true">
+            <UserRound class="h-3.5 w-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-brand-indigo" />
             <span>Sign In</span>
           </BaseButton>
         </div>
@@ -652,15 +776,15 @@ function handleModalSignIn(account: string) {
     </header>
 
     <!-- Main Centered Onboarding Flow (Wider, borderless) -->
-    <main class="relative z-10 mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+    <main class="relative z-10 mx-auto w-full max-w-3xl overflow-x-hidden px-4 py-6 sm:px-6 sm:py-14">
       <div>
-        <div class="py-2 sm:py-4">
-          <!-- Stepper (Steps 1-4) -->
-          <div v-if="currentStep < 5" class="mb-7 flex items-center gap-2 sm:gap-3">
+        <div class="py-1 sm:py-4">
+          <!-- Stepper (Steps 1-4 — crisp circles & active label on mobile, full labels on sm+) -->
+          <div v-if="currentStep < 5" class="mb-6 flex items-center gap-2 sm:mb-7 sm:gap-3">
             <template v-for="(step, idx) in stepLabels" :key="step.num">
-              <div class="flex items-center gap-2">
+              <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <span
-                  class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all"
+                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all"
                   :class="
                     currentStep > step.num
                       ? 'bg-emerald-500 text-white'
@@ -673,8 +797,11 @@ function handleModalSignIn(account: string) {
                   <span v-else>{{ step.num }}</span>
                 </span>
                 <span
-                  class="text-xs font-semibold"
-                  :class="currentStep >= step.num ? 'text-slate-900' : 'text-slate-400'"
+                  class="whitespace-nowrap text-xs font-semibold"
+                  :class="[
+                    currentStep >= step.num ? 'text-slate-900' : 'text-slate-400',
+                    currentStep === step.num ? 'inline' : 'hidden sm:inline',
+                  ]"
                 >
                   {{ step.label }}
                 </span>
@@ -682,7 +809,7 @@ function handleModalSignIn(account: string) {
 
               <span
                 v-if="idx < stepLabels.length - 1"
-                class="h-[2px] flex-1 rounded-full"
+                class="h-[2px] min-w-[14px] flex-1 rounded-full"
                 :class="currentStep > step.num ? 'bg-brand-indigo/60' : 'bg-slate-200'"
               />
             </template>
@@ -918,14 +1045,14 @@ function handleModalSignIn(account: string) {
 
             <!-- ==================== STEP 2: SIMPLE DETAILS ==================== -->
             <div v-else-if="currentStep === 2">
-              <div class="flex items-center gap-4">
+              <div class="flex items-center gap-3.5 sm:gap-4">
                 <div
                   class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep via-brand-blue to-brand-purple font-display text-lg font-extrabold text-white shadow-[0_8px_20px_-6px_rgba(79,70,229,0.5)]"
                 >
                   {{ displayInitial }}
                 </div>
-                <div>
-                  <h1 class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                <div class="min-w-0 flex-1">
+                  <h1 class="font-display break-words text-xl font-extrabold tracking-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">
                     {{ displayName.trim() ? `Hi, ${displayName.trim()}!` : 'Quick setup details' }}
                   </h1>
                   <p class="mt-0.5 text-sm text-slate-500">
@@ -1148,7 +1275,7 @@ function handleModalSignIn(account: string) {
                 <BaseInput
                   id="custom-category"
                   v-model="customCategoryInput"
-                  label="Add custom category (e.g. Recipes, Music)"
+                  label="Add custom category"
                   :icon="Plus"
                   @enter.prevent="addCustomCategory"
                 />
@@ -1522,79 +1649,108 @@ function handleModalSignIn(account: string) {
             <div v-else class="py-4 text-center">
               <!-- Email Verification Gate (required before accessing dashboard) -->
               <template v-if="!isEmailVerified">
-                <div
-                  class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-brand-indigo ring-1 ring-indigo-200/80"
-                >
-                  <Mail class="h-7 w-7" />
-                </div>
-
-                <h1 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
-                  Authorize your email
-                </h1>
-                <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
-                  Only verified accounts can access the Memory Vault. Enter the 6-digit verification
-                  code for <strong class="text-slate-800">{{ email }}</strong>.
-                </p>
-
-                <div
-                  v-if="verificationError"
-                  role="alert"
-                  class="mx-auto mt-4 max-w-md rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700"
-                >
-                  {{ verificationError }}
-                </div>
-                <div
-                  v-if="resendInfo"
-                  class="mx-auto mt-4 max-w-md rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700"
-                >
-                  {{ resendInfo }}
-                </div>
-
-                <form
-                  class="mx-auto mt-6 max-w-sm space-y-5 text-left"
-                  @submit.prevent="handleVerifyEmailCode"
-                >
-                  <BaseInput
-                    id="signup-verify-code"
-                    v-model="verificationCode"
-                    label="6-Digit Verification Code"
-                    type="text"
-                    inputmode="numeric"
-                    :icon="KeyRound"
-                    required
-                  />
-
-                  <BaseButton
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    full-width
-                    sheen
-                    :loading="isVerifyingEmail"
+                <div class="mx-auto max-w-md rounded-3xl border border-slate-200/85 bg-white p-6 shadow-[0_22px_55px_-24px_rgba(15,23,42,0.15)] sm:p-8">
+                  <div
+                    class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-brand-indigo ring-1 ring-indigo-200/80"
                   >
-                    <span class="relative">
-                      {{ isVerifyingEmail ? 'Authorizing...' : 'Verify & Unlock Vault' }}
-                    </span>
-                    <ArrowRight v-if="!isVerifyingEmail" class="relative h-4 w-4" />
-                  </BaseButton>
-                </form>
+                    <Mail class="h-7 w-7" />
+                  </div>
 
-                <div class="mt-4 flex items-center justify-center gap-4 text-xs">
-                  <button
-                    type="button"
-                    class="cursor-pointer font-semibold text-brand-deep hover:text-brand-purple"
-                    @click="handleResendVerificationCode"
+                  <h1 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                    Authorize your email
+                  </h1>
+                  <p class="mt-1.5 text-xs leading-relaxed text-slate-500 sm:text-sm">
+                    Enter the 6-digit verification code sent to
+                  </p>
+                  <p class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-50 px-3.5 py-1 text-xs font-bold text-slate-800">
+                    <span class="truncate">{{ email }}</span>
+                  </p>
+
+                  <div
+                    v-if="verificationError"
+                    role="alert"
+                    class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
                   >
-                    Resend code
-                  </button>
-                  <span class="text-slate-300">·</span>
-                  <button
-                    type="button"
-                    class="cursor-pointer font-semibold text-slate-500 hover:text-slate-800"
-                    @click="currentStep = 1"
+                    {{ verificationError }}
+                  </div>
+                  <div
+                    v-if="resendInfo"
+                    class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700"
                   >
-                    Change email
-                  </button>
+                    {{ resendInfo }}
+                  </div>
+
+                  <form
+                    class="mt-6 space-y-5"
+                    @submit.prevent="handleVerifyEmailCode"
+                  >
+                    <div>
+                      <label class="mb-2.5 block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                        6-Digit Verification Code
+                      </label>
+                      <div
+                        class="grid grid-cols-6 gap-2 sm:gap-2.5"
+                        @paste="handleVerifyOtpPaste"
+                      >
+                        <input
+                          v-for="(_, idx) in verifyOtpDigits"
+                          :key="`verify-otp-${idx}`"
+                          :ref="(el) => setVerifyOtpRef(el, idx)"
+                          :value="verifyOtpDigits[idx]"
+                          type="text"
+                          inputmode="numeric"
+                          autocomplete="one-time-code"
+                          maxlength="6"
+                          :aria-label="`Digit ${idx + 1} of 6`"
+                          class="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 text-center font-mono text-lg font-extrabold text-slate-950 transition-all focus:border-brand-indigo focus:bg-white focus:ring-3 focus:ring-brand-indigo/15 focus:outline-none sm:h-13 sm:text-xl"
+                          @input="handleVerifyOtpInput(idx, $event)"
+                          @keydown="handleVerifyOtpKeydown(idx, $event)"
+                        />
+                      </div>
+                    </div>
+
+                    <BaseButton
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      full-width
+                      sheen
+                      :loading="isVerifyingEmail"
+                      :disabled="verificationCode.length < 6"
+                    >
+                      <span class="relative">
+                        {{ isVerifyingEmail ? 'Authorizing...' : 'Verify & Unlock Vault' }}
+                      </span>
+                      <ArrowRight v-if="!isVerifyingEmail" class="relative h-4 w-4" />
+                    </BaseButton>
+                  </form>
+
+                  <div class="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-slate-100 pt-4 text-xs">
+                    <button
+                      type="button"
+                      :disabled="isResendingCode || resendCooldown > 0"
+                      class="inline-flex items-center gap-1.5 font-semibold transition-colors"
+                      :class="
+                        isResendingCode || resendCooldown > 0
+                          ? 'cursor-not-allowed text-slate-400'
+                          : 'cursor-pointer text-brand-deep hover:text-brand-purple'
+                      "
+                      @click="handleResendVerificationCode"
+                    >
+                      <Loader2 v-if="isResendingCode" class="h-3.5 w-3.5 animate-spin text-brand-indigo" />
+                      <span v-if="isResendingCode">Sending code...</span>
+                      <span v-else-if="resendCooldown > 0">Resend in {{ resendCooldown }}s</span>
+                      <span v-else>Resend code</span>
+                    </button>
+                    <span class="text-slate-300">·</span>
+                    <button
+                      type="button"
+                      class="cursor-pointer font-semibold text-slate-500 hover:text-slate-800"
+                      @click="currentStep = 1"
+                    >
+                      Change email
+                    </button>
+                  </div>
                 </div>
               </template>
 
@@ -1606,7 +1762,7 @@ function handleModalSignIn(account: string) {
                   <CheckCircle2 class="h-7 w-7" />
                 </div>
 
-                <h1 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                <h1 class="font-display mt-4 break-words text-2xl font-extrabold tracking-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">
                   You're all set, <span class="brand-gradient-text">{{ displayName }}</span>!
                 </h1>
                 <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
@@ -1656,8 +1812,17 @@ function handleModalSignIn(account: string) {
                 <BaseButton variant="secondary" size="md" @click="currentStep = 3">
                   Edit Best Picks
                 </BaseButton>
+                <BaseButton variant="secondary" size="md" @click="currentStep = 4">
+                  Edit Storage &amp; Plan
+                </BaseButton>
                 <BaseButton variant="primary" size="md" sheen @click="enterDashboardWithVault">
-                  <span class="relative">Open My Dashboard</span>
+                  <span class="relative">
+                    {{
+                      selectedPlanId !== 'free'
+                        ? `Proceed to Checkout (${VAULT_PLANS[selectedPlanId].name})`
+                        : 'Open My Dashboard'
+                    }}
+                  </span>
                   <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </BaseButton>
               </div>
