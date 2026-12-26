@@ -180,6 +180,8 @@ watch([currentPath, filterKind, searchText], () => {
 
 watch(currentPath, () => {
   selectedIds.value = []
+  filterKind.value = 'all'
+  searchText.value = ''
 })
 
 function toggleSelectItem(item: ExplorerEntry) {
@@ -631,7 +633,7 @@ async function saveSelectedToVault() {
               <input
                 v-model="searchText"
                 type="search"
-                placeholder="Filter this folder..."
+                placeholder="Search files & folders..."
                 class="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-brand-indigo focus:bg-white focus:outline-none"
               />
             </div>
