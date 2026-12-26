@@ -2,8 +2,9 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { animate } from 'framer-motion/dom'
 import BaseSkeleton from '@/components/ui/BaseSkeleton.vue'
+import type { LandingSectionSkeleton } from '@/@types/ui'
 
-export type LandingSectionSkeleton = 'capture' | 'recall' | 'collections' | 'pricing' | 'offline'
+export type { LandingSectionSkeleton }
 
 const props = withDefaults(
   defineProps<{
