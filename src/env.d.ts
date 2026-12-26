@@ -73,6 +73,14 @@ interface ElectronExplorerPreview {
   truncated?: boolean
 }
 
+interface ElectronUpdaterStatus {
+  state: 'checking' | 'available' | 'downloading' | 'downloaded' | 'up-to-date' | 'error'
+  currentVersion?: string
+  version?: string
+  percent?: number
+  message?: string
+}
+
 interface Window {
   whatwasitElectron?: {
     isElectron: boolean
@@ -81,6 +89,8 @@ interface Window {
     onOpenCapturedModal: (cb: (payload: ElectronScreenshotPayload) => void) => () => void
     onOpenQuickCapture: (cb: () => void) => () => void
     setAutoWatch: (enabled: boolean) => Promise<boolean>
+    notifyDevice?: (payload: { title: string; body: string; route?: string }) => Promise<boolean>
+    onNavigate?: (cb: (route: string) => void) => () => void
     organizerConnectDownloads: () => Promise<ElectronOrganizerState>
     organizerPickFolder: () => Promise<ElectronOrganizerState | null>
     organizerScanNow: () => Promise<{
@@ -90,6 +100,18 @@ interface Window {
     }>
     organizerListFiles: () => Promise<ElectronOrganizerState>
     organizerSetWatch: (enabled: boolean) => Promise<{ autoWatch: boolean }>
+    organizerSetConfig?: (config: {
+      mode: 'by-name' | 'by-type' | 'by-date-type'
+      rootFolderName: string
+      addDatePrefix: boolean
+      groupByFirstLetter: boolean
+      nameRules: Array<{ id: string; keyword: string; folderName: string }>
+    }) => Promise<ElectronOrganizerState>
+    organizerEditFile?: (payload: {
+      fullPath: string
+      newName: string
+      newFolder: string
+    }) => Promise<{ ok: boolean; error?: string; files: ElectronOrganizedFileRecord[] }>
     organizerOpenPath: (targetPath: string) => Promise<boolean>
     onFileOrganized: (cb: (record: ElectronOrganizedFileRecord) => void) => () => void
     fsExplorerGetStatus?: () => Promise<{ granted: boolean; roots: ElectronExplorerRoot[] }>
@@ -100,5 +122,9 @@ interface Window {
     fsExplorerOpenItem?: (targetPath: string) => Promise<boolean>
     fsExplorerRevealItem?: (targetPath: string) => Promise<boolean>
     fsExplorerPickFolders?: () => Promise<Array<{ id: string; label: string; path: string; kind: 'mounted' }>>
+    updaterGetVersion?: () => Promise<string>
+    updaterCheck?: () => Promise<{ ok: boolean; reason?: string; currentVersion: string }>
+    updaterInstallNow?: () => Promise<boolean>
+    onUpdaterStatus?: (cb: (status: ElectronUpdaterStatus) => void) => () => void
   }
 }
