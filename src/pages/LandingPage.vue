@@ -25,7 +25,7 @@ const props = withDefaults(
 )
 
 const router = useRouter()
-const { triggerVaultOpening } = useVaultStore()
+const { userName, triggerVaultOpening } = useVaultStore()
 const isSignInOpen = ref(false)
 const activeSection = ref('#capture')
 const authNotice = ref<string | null>(null)
@@ -101,9 +101,12 @@ onBeforeUnmount(() => {
 })
 
 function handleNavigate(href: string) {
-  activeSection.value = href
-  if (!href.startsWith('#')) return
+  if (!href.startsWith('#')) {
+    router.push(href)
+    return
+  }
 
+  activeSection.value = href
   const target = document.querySelector<HTMLElement>(href)
   if (!target) return
 
@@ -119,7 +122,8 @@ function goToSignUp() {
 }
 
 function handleSignedIn(account: string) {
-  const label = account === 'Google Account' ? 'Welcome back' : `Welcome back, ${account.split('@')[0]}`
+  const name = userName.value.trim() || (account.includes('@') ? account.split('@')[0] : account)
+  const label = !name || name === 'Google Account' ? 'Welcome back' : `Welcome back, ${name}`
   triggerVaultOpening(label)
   router.push('/dashboard')
 }
