@@ -20,7 +20,6 @@ import {
   Search,
   Share2,
   SlidersHorizontal,
-  Tag,
   Trash2,
   Vault,
   X,
@@ -342,7 +341,9 @@ onBeforeUnmount(() => {
       <div>
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
-            <h1 class="font-display text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
+            <h1
+              class="font-display text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl"
+            >
               {{ activeSpace || `${userName}'s Vault` }}
             </h1>
             <template v-if="activeSpace">
@@ -393,7 +394,10 @@ onBeforeUnmount(() => {
 
       <!-- Timeframe (defaults to Any Time) + Vault Space + Compile Book -->
       <div class="flex flex-wrap items-end gap-3">
-        <div data-tour="library-filters" class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[320px]">
+        <div
+          data-tour="library-filters"
+          class="grid w-full grid-cols-2 gap-4 sm:w-auto sm:min-w-[320px]"
+        >
           <BaseSelect
             id="vault-time-filter"
             :model-value="timeRange"
@@ -428,7 +432,9 @@ onBeforeUnmount(() => {
           title="Compile this vault as an editable book"
           @click="
             router.push(
-              activeSpace ? `/dashboard/book/${encodeURIComponent(activeSpace)}` : '/dashboard/book',
+              activeSpace
+                ? `/dashboard/book/${encodeURIComponent(activeSpace)}`
+                : '/dashboard/book',
             )
           "
         >
@@ -629,7 +635,9 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="mt-4 flex items-center justify-between gap-2">
-              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep">
+              <span
+                class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep"
+              >
                 {{ selectedMemory.category }}
               </span>
               <span
@@ -671,7 +679,10 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Edit & Delete CRUD Controls -->
-          <div data-tour="library-crud" class="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+          <div
+            data-tour="library-crud"
+            class="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5"
+          >
             <span class="truncate text-[11px] font-medium text-slate-400">
               {{ selectedMemory.source }} · {{ selectedMemory.savedAgo }}
             </span>
@@ -710,7 +721,9 @@ onBeforeUnmount(() => {
 
     <!-- ==================== VIEW 2: COVERFLOW CARD SLIDES ==================== -->
     <div v-else-if="viewMode === 'slides'" class="relative mt-7">
-      <div class="relative mx-auto flex h-[435px] w-full items-center justify-center overflow-hidden sm:h-[455px]">
+      <div
+        class="relative mx-auto flex h-[435px] w-full items-center justify-center overflow-hidden sm:h-[455px]"
+      >
         <article
           v-for="(mem, index) in visibleMemories"
           :key="mem.id"
@@ -741,10 +754,7 @@ onBeforeUnmount(() => {
               v-if="mem.price"
               class="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800"
             >
-              <component
-                :is="getDetailBadgeIcon(mem.price, mem.detailKind)"
-                class="h-3 w-3"
-              />
+              <component :is="getDetailBadgeIcon(mem.price, mem.detailKind)" class="h-3 w-3" />
               <span>{{ mem.price }}</span>
             </span>
             <span v-else class="text-xs font-medium text-slate-400">{{ mem.savedAgo }}</span>
@@ -798,7 +808,12 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="mt-4 flex items-center justify-center gap-4">
-        <BaseButton variant="icon" size="md" aria-label="Previous memory" @click="goSlide(slideIndex - 1)">
+        <BaseButton
+          variant="icon"
+          size="md"
+          aria-label="Previous memory"
+          @click="goSlide(slideIndex - 1)"
+        >
           <ChevronLeft class="h-4.5 w-4.5" />
         </BaseButton>
 
@@ -818,7 +833,12 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <BaseButton variant="icon" size="md" aria-label="Next memory" @click="goSlide(slideIndex + 1)">
+        <BaseButton
+          variant="icon"
+          size="md"
+          aria-label="Next memory"
+          @click="goSlide(slideIndex + 1)"
+        >
           <ChevronRight class="h-4.5 w-4.5" />
         </BaseButton>
       </div>
@@ -864,7 +884,9 @@ onBeforeUnmount(() => {
 
           <div class="p-4">
             <div class="flex items-center justify-between gap-2">
-              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep">
+              <span
+                class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep"
+              >
                 {{ mem.category }}
               </span>
               <span class="text-[11px] font-medium text-slate-400">{{ mem.savedAgo }}</span>
@@ -877,7 +899,9 @@ onBeforeUnmount(() => {
               {{ mem.notes }}
             </p>
 
-            <div class="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div
+              class="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3"
+            >
               <span
                 class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
                 :class="
@@ -900,9 +924,13 @@ onBeforeUnmount(() => {
                 <BaseButton
                   variant="icon"
                   size="sm"
-                  :title="mem.isSynced && !isGuestMode ? 'Share Cloud Memory' : 'Sync to Cloud to Share'"
+                  :title="
+                    mem.isSynced && !isGuestMode ? 'Share Cloud Memory' : 'Sync to Cloud to Share'
+                  "
                   aria-label="Share memory"
-                  :class="mem.shareToken ? '!border-emerald-200 !bg-emerald-50 !text-emerald-700' : ''"
+                  :class="
+                    mem.shareToken ? '!border-emerald-200 !bg-emerald-50 !text-emerald-700' : ''
+                  "
                   @click="sharingMemory = mem"
                 >
                   <Share2 class="h-3.5 w-3.5" />
@@ -966,10 +994,17 @@ onBeforeUnmount(() => {
           class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
           @click="isManageSpacesOpen = false"
         />
-        <div class="relative z-10 flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
-          <div aria-hidden="true" class="mx-auto mt-3.5 h-1 w-12 shrink-0 rounded-full bg-slate-200/90" />
+        <div
+          class="relative z-10 flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+        >
+          <div
+            aria-hidden="true"
+            class="mx-auto mt-3.5 h-1 w-12 shrink-0 rounded-full bg-slate-200/90"
+          />
 
-          <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 pt-3 pb-4">
+          <div
+            class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 pt-3 pb-4"
+          >
             <div>
               <h2 class="font-display text-lg font-extrabold text-slate-950">
                 All Vault Spaces ({{ spaces.length }})
@@ -988,7 +1023,9 @@ onBeforeUnmount(() => {
 
           <div class="flex items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-6 py-3">
             <div class="relative flex-1">
-              <Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search
+                class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              />
               <input
                 v-model="manageSpacesQuery"
                 type="text"
@@ -1027,11 +1064,15 @@ onBeforeUnmount(() => {
                   }
                 "
               >
-                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-brand-indigo">
+                <span
+                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-brand-indigo"
+                >
                   <Hash class="h-3.5 w-3.5" />
                 </span>
                 <span class="truncate text-sm font-bold text-slate-900">{{ space }}</span>
-                <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                <span
+                  class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500"
+                >
                   {{ countMemoriesInSpace(space) }}
                 </span>
               </button>
@@ -1073,15 +1114,15 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
       >
+        <div class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs" @click="renamingSpace = null" />
         <div
-          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-          @click="renamingSpace = null"
-        />
-        <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+          class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+        >
           <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
           <h2 class="font-display text-lg font-extrabold text-slate-950">Rename Vault Space</h2>
           <p class="mt-1 text-xs text-slate-500">
-            All memories in <strong>#{{ renamingSpace }}</strong> will automatically move to the new name.
+            All memories in <strong>#{{ renamingSpace }}</strong> will automatically move to the new
+            name.
           </p>
           <form class="mt-4 space-y-4" @submit.prevent="confirmRenameSpaceModal">
             <input
@@ -1096,7 +1137,12 @@ onBeforeUnmount(() => {
               <BaseButton variant="secondary" size="sm" @click="renamingSpace = null">
                 Cancel
               </BaseButton>
-              <BaseButton type="submit" variant="primary" size="sm" :disabled="!renameSpaceDraft.trim()">
+              <BaseButton
+                type="submit"
+                variant="primary"
+                size="sm"
+                :disabled="!renameSpaceDraft.trim()"
+              >
                 Save Name
               </BaseButton>
             </div>
@@ -1110,15 +1156,17 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
       >
+        <div class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs" @click="deletingSpace = null" />
         <div
-          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-          @click="deletingSpace = null"
-        />
-        <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+          class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+        >
           <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
-          <h2 class="font-display text-lg font-extrabold text-slate-950">Delete #{{ deletingSpace }}?</h2>
+          <h2 class="font-display text-lg font-extrabold text-slate-950">
+            Delete #{{ deletingSpace }}?
+          </h2>
           <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
-            This removes the <strong>#{{ deletingSpace }}</strong> Vault Space. Any memories inside it will be safely moved to another space so nothing is lost.
+            This removes the <strong>#{{ deletingSpace }}</strong> Vault Space. Any memories inside
+            it will be safely moved to another space so nothing is lost.
           </p>
           <div class="mt-6 flex justify-end gap-2">
             <BaseButton variant="secondary" size="sm" @click="deletingSpace = null">
@@ -1146,9 +1194,13 @@ onBeforeUnmount(() => {
           class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
           @click="deletingMemory = null"
         />
-        <div class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
+        <div
+          class="relative z-10 w-full max-w-[400px] rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl"
+        >
           <div aria-hidden="true" class="mx-auto mb-4 h-1 w-12 rounded-full bg-slate-200/90" />
-          <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+          <div
+            class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600"
+          >
             <Trash2 class="h-5 w-5" />
           </div>
           <h2 class="font-display mt-3.5 text-lg font-extrabold text-slate-950">
