@@ -6,6 +6,15 @@
   "directories": {
     "output": "release"
   },
+  "generateUpdatesFilesForAllChannels": true,
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "rodrigomarcelo643",
+      "repo": "whatwasit-memory-engine",
+      "releaseType": "release"
+    }
+  ],
   "files": [
     "dist/**/*",
     "electron/**/*",
