@@ -17,10 +17,10 @@ const path = require('node:path')
 
 const isDev = Boolean(process.env.ELECTRON_START_URL)
 
-// Set clean OS App Name & Windows AppUserModelId so Windows Toast notifications show "WhatWasIT?" instead of "electron.app.WhatWasIT?"
-app.setName('WhatWasIT?')
+// Set clean OS App Name & Windows AppUserModelId (must NOT contain '?' — illegal in Windows userData paths)
+app.setName('WhatWasIT')
 if (process.platform === 'win32') {
-  app.setAppUserModelId('WhatWasIT?')
+  app.setAppUserModelId('WhatWasIT')
 }
 let mainWindow = null
 let tray = null
