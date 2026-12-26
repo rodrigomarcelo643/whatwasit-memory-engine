@@ -90,6 +90,9 @@ interface Window {
     onOpenQuickCapture: (cb: () => void) => () => void
     setAutoWatch: (enabled: boolean) => Promise<boolean>
     notifyDevice?: (payload: { title: string; body: string; route?: string }) => Promise<boolean>
+    googleOAuthSignIn?: (
+      clientId: string,
+    ) => Promise<{ ok: boolean; accessToken?: string; error?: string }>
     onNavigate?: (cb: (route: string) => void) => () => void
     organizerConnectDownloads: () => Promise<ElectronOrganizerState>
     organizerPickFolder: () => Promise<ElectronOrganizerState | null>
