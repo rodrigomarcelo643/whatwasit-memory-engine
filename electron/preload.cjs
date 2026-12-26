@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld('whatwasitElectron', {
     return () => ipcRenderer.removeListener('desktop:open-quick-capture', handler)
   },
   setAutoWatch: (enabled) => ipcRenderer.invoke('desktop:set-auto-watch', Boolean(enabled)),
+  notifyDevice: (payload) => ipcRenderer.invoke('desktop:notify', payload),
+  onNavigate: (callback) => {
+    const handler = (_event, route) => callback(route)
+    ipcRenderer.on('desktop:navigate', handler)
+    return () => ipcRenderer.removeListener('desktop:navigate', handler)
+  },
 
   // Local File Organizer & Monitor APIs
   organizerConnectDownloads: () => ipcRenderer.invoke('organizer:connect-downloads'),
@@ -26,6 +32,8 @@ contextBridge.exposeInMainWorld('whatwasitElectron', {
   organizerScanNow: () => ipcRenderer.invoke('organizer:scan-now'),
   organizerListFiles: () => ipcRenderer.invoke('organizer:list-files'),
   organizerSetWatch: (enabled) => ipcRenderer.invoke('organizer:set-watch', Boolean(enabled)),
+  organizerSetConfig: (config) => ipcRenderer.invoke('organizer:set-config', config),
+  organizerEditFile: (payload) => ipcRenderer.invoke('organizer:edit-file', payload),
   organizerOpenPath: (targetPath) => ipcRenderer.invoke('organizer:open-path', targetPath),
   onFileOrganized: (callback) => {
     const handler = (_event, record) => callback(record)
@@ -42,4 +50,14 @@ contextBridge.exposeInMainWorld('whatwasitElectron', {
   fsExplorerOpenItem: (targetPath) => ipcRenderer.invoke('fs-explorer:open-item', targetPath),
   fsExplorerRevealItem: (targetPath) => ipcRenderer.invoke('fs-explorer:reveal-item', targetPath),
   fsExplorerPickFolders: () => ipcRenderer.invoke('fs-explorer:pick-folders'),
+
+  // GitHub Auto-Updater APIs
+  updaterGetVersion: () => ipcRenderer.invoke('updater:get-version'),
+  updaterCheck: () => ipcRenderer.invoke('updater:check'),
+  updaterInstallNow: () => ipcRenderer.invoke('updater:install-now'),
+  onUpdaterStatus: (callback) => {
+    const handler = (_event, payload) => callback(payload)
+    ipcRenderer.on('updater:status', handler)
+    return () => ipcRenderer.removeListener('updater:status', handler)
+  },
 })
