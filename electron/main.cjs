@@ -403,9 +403,13 @@ function getAppIconPath() {
 }
 
 function showAndFocusWindow() {
-  if (!mainWindow) return
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow()
+    return
+  }
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
+  if (typeof mainWindow.moveTop === 'function') mainWindow.moveTop()
   mainWindow.focus()
 }
 
@@ -564,6 +568,10 @@ app.on('second-instance', () => {
 })
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) {
+    app.quit()
+    return
+  }
   createMainWindow()
   createSystemTray()
   startOsClipboardWatcher()
