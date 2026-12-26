@@ -1,50 +1,15 @@
 import { computed, ref } from 'vue'
+import type {
+  ExplorerBreadcrumb,
+  ExplorerEntry,
+  ExplorerPreview,
+  ExplorerRoot,
+  FsReadonlyDirHandle as FsDirHandle,
+  FsReadonlyFileHandle as FsFileHandle,
+} from '@/@types/files'
 import { useToast } from '@/composables/useToast'
 
-export interface ExplorerRoot {
-  id: string
-  label: string
-  path: string
-  kind: 'quick' | 'drive' | 'mounted'
-}
-
-export interface ExplorerEntry {
-  id: string
-  name: string
-  path: string
-  isDirectory: boolean
-  sizeBytes: number
-  modifiedMs: number
-  ext: string
-  kind: 'folder' | 'image' | 'document' | 'video' | 'audio' | 'archive' | 'code' | 'other'
-}
-
-export interface ExplorerPreview {
-  kind: 'image' | 'text' | 'pdf' | 'meta'
-  dataUrl?: string
-  objectUrl?: string
-  text?: string
-  truncated?: boolean
-}
-
-export interface ExplorerBreadcrumb {
-  label: string
-  path: string
-}
-
-interface FsFileHandle {
-  kind: 'file'
-  name: string
-  getFile: () => Promise<File>
-}
-
-interface FsDirHandle {
-  kind: 'directory'
-  name: string
-  values: () => AsyncIterable<FsFileHandle | FsDirHandle>
-  queryPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>
-  requestPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>
-}
+export type { ExplorerBreadcrumb, ExplorerEntry, ExplorerPreview, ExplorerRoot }
 
 const IDB_NAME = 'whatwasit_computer_explorer_v1'
 const IDB_STORE = 'roots'
