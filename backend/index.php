@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+date_default_timezone_set((string) (getenv('APP_TIMEZONE') ?: 'Asia/Manila'));
+
 require_once __DIR__ . '/config/cors.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/sharding.php';
@@ -20,6 +22,7 @@ require_once __DIR__ . '/routes/resurfacing.php';
 require_once __DIR__ . '/routes/books.php';
 require_once __DIR__ . '/routes/sync.php';
 require_once __DIR__ . '/routes/ai.php';
+require_once __DIR__ . '/routes/share.php';
 
 applyCorsHeaders();
 applySecurityHeaders();
@@ -125,6 +128,7 @@ try {
         'books' => handleBookRoutes($db, $method, $segments),
         'sync' => handleSyncRoutes($db, $method, $segments),
         'ai' => handleAiRoutes($db, $method, $segments),
+        'share' => handleShareRoutes($db, $method, $segments),
         default => jsonError('API route not found: /' . implode('/', $segments), 404),
     };
 } catch (PDOException $e) {
