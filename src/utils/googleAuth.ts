@@ -67,6 +67,17 @@ export async function requestGoogleAccessToken(): Promise<string> {
     )
   }
 
+  // Packaged Electron desktop apps load from file:// which Google GIS blocks.
+  // Use the RFC 8252 System-Browser Loopback OAuth flow via Electron IPC instead.
+  const electron = typeof window !== 'undefined' ? window.whatwasitElectron : undefined
+  if (electron?.isElectron && electron.googleOAuthSignIn) {
+    const res = await electron.googleOAuthSignIn(clientId)
+    if (!res.ok || !res.accessToken) {
+      throw new Error(res.error || 'Google sign-in was cancelled.')
+    }
+    return res.accessToken
+  }
+
   await loadGoogleIdentityScript()
 
   const oauth2 = window.google?.accounts?.oauth2
