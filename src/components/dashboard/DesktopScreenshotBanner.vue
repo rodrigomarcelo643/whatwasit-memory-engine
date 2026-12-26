@@ -43,7 +43,7 @@ async function handleAuthorizeAndGrab() {
         v-if="pendingDetectedCapture"
         role="status"
         aria-live="polite"
-        class="fixed right-4 bottom-4 z-[85] w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-indigo-200/90 bg-white/95 shadow-[0_24px_60px_-16px_rgba(37,99,235,0.35)] backdrop-blur-xl sm:right-6 sm:bottom-6"
+        class="fixed right-4 bottom-24 z-[85] w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-indigo-200/90 bg-white/95 shadow-[0_24px_60px_-16px_rgba(37,99,235,0.35)] backdrop-blur-xl sm:right-6 lg:bottom-6"
       >
         <div class="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-indigo-50/90 via-white to-purple-50/70 px-4 py-2.5">
           <div class="flex items-center gap-2">
@@ -116,7 +116,7 @@ async function handleAuthorizeAndGrab() {
         v-else-if="pendingPermissionPrompt"
         role="status"
         aria-live="polite"
-        class="fixed right-4 bottom-4 z-[85] w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-indigo-200/90 bg-white/95 shadow-[0_24px_60px_-16px_rgba(37,99,235,0.35)] backdrop-blur-xl sm:right-6 sm:bottom-6"
+        class="fixed right-4 bottom-24 z-[85] w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-indigo-200/90 bg-white/95 shadow-[0_24px_60px_-16px_rgba(37,99,235,0.35)] backdrop-blur-xl sm:right-6 lg:bottom-6"
       >
         <div class="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-indigo-50/90 via-white to-purple-50/70 px-4 py-2.5">
           <div class="flex items-center gap-2">
