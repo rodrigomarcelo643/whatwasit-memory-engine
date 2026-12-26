@@ -13,6 +13,7 @@ const {
 } = require('electron')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
+const http = require('node:http')
 const path = require('node:path')
 
 const isDev = Boolean(process.env.ELECTRON_START_URL)
@@ -604,6 +605,155 @@ app.whenReady().then(() => {
     })
     notif.show()
     return true
+  })
+
+  // Google OAuth 2.0 System-Browser Loopback Flow (RFC 8252 compliant for packaged Electron file:// builds)
+  let activeOAuthServer = null
+  ipcMain.handle('desktop:google-oauth', async (_event, clientId) => {
+    const cleanClientId = String(clientId || '').trim()
+    if (!cleanClientId) {
+      return { ok: false, error: 'Google Client ID is not configured.' }
+    }
+
+    if (activeOAuthServer) {
+      try {
+        activeOAuthServer.close()
+      } catch {
+        // Ignore
+      }
+      activeOAuthServer = null
+    }
+
+    const OAUTH_PORT = 43821
+    const redirectUri = `http://localhost:${OAUTH_PORT}/oauth/callback`
+
+    return new Promise((resolve) => {
+      let settled = false
+      const finish = (result) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeoutId)
+        if (activeOAuthServer) {
+          try {
+            activeOAuthServer.close()
+          } catch {
+            // Ignore
+          }
+          activeOAuthServer = null
+        }
+        resolve(result)
+      }
+
+      const callbackHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatWasIT? — Completing Sign-In</title>
+  <style>
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a}
+    .card{max-width:400px;width:90%;background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:32px 24px;text-align:center;box-shadow:0 18px 40px -18px rgba(15,23,42,.15)}
+    h1{margin:0 0 8px;font-size:20px;font-weight:800}
+    p{margin:0;font-size:13px;color:#475569;line-height:1.5}
+    .ok{color:#059669}
+    .err{color:#dc2626}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">Completing Google Sign-In...</h1>
+    <p id="msg">Returning you to WhatWasIT? Desktop App.</p>
+  </div>
+  <script>
+    (function(){
+      var hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      var search = new URLSearchParams(window.location.search);
+      var token = hash.get('access_token');
+      var err = hash.get('error') || search.get('error');
+      var titleEl = document.getElementById('title');
+      var msgEl = document.getElementById('msg');
+      if (token) {
+        fetch('/oauth/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accessToken: token })
+        }).then(function(){
+          titleEl.textContent = 'Signed in to WhatWasIT?';
+          titleEl.className = 'ok';
+          msgEl.textContent = 'You can close this browser tab and return to the WhatWasIT? Desktop App.';
+          setTimeout(function(){ window.close(); }, 1200);
+        });
+      } else {
+        fetch('/oauth/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ error: err || 'Google sign-in was cancelled.' })
+        }).finally(function(){
+          titleEl.textContent = 'Sign-in not completed';
+          titleEl.className = 'err';
+          msgEl.textContent = err || 'You can close this tab and try again in WhatWasIT?.';
+        });
+      }
+    })();
+  </script>
+</body>
+</html>`
+
+      const server = http.createServer((req, res) => {
+        const reqUrl = req.url || '/'
+        if (req.method === 'GET' && reqUrl.startsWith('/oauth/callback')) {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+          res.end(callbackHtml)
+          return
+        }
+        if (req.method === 'POST' && reqUrl === '/oauth/complete') {
+          let body = ''
+          req.on('data', (chunk) => {
+            body += chunk.toString()
+          })
+          req.on('end', () => {
+            res.writeHead(200, { 'Content-Type': 'application/json' })
+            res.end('{"ok":true}')
+            try {
+              const parsed = JSON.parse(body || '{}')
+              showAndFocusWindow()
+              if (parsed.accessToken) {
+                finish({ ok: true, accessToken: String(parsed.accessToken) })
+              } else {
+                finish({ ok: false, error: String(parsed.error || 'Google sign-in was cancelled.') })
+              }
+            } catch {
+              finish({ ok: false, error: 'Invalid OAuth callback response.' })
+            }
+          })
+          return
+        }
+        res.writeHead(404)
+        res.end('Not found')
+      })
+
+      activeOAuthServer = server
+      const timeoutId = setTimeout(() => {
+        finish({ ok: false, error: 'Google sign-in timed out. Please try again.' })
+      }, 3 * 60 * 1000)
+
+      server.on('error', () => {
+        finish({
+          ok: false,
+          error: 'Could not start local sign-in listener on port 43821. Please close any duplicate sign-in tab and try again.',
+        })
+      })
+
+      server.listen(OAUTH_PORT, '127.0.0.1', () => {
+        const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+        authUrl.searchParams.set('client_id', cleanClientId)
+        authUrl.searchParams.set('redirect_uri', redirectUri)
+        authUrl.searchParams.set('response_type', 'token')
+        authUrl.searchParams.set('scope', 'openid email profile')
+        authUrl.searchParams.set('prompt', 'select_account')
+        shell.openExternal(authUrl.toString())
+      })
+    })
   })
 
   // Native File Organizer IPC handlers
