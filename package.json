@@ -29,6 +29,7 @@
   "dependencies": {
     "@lucide/vue": "^1.94.0",
     "@tailwindcss/vite": "^4.3.5",
+    "electron-updater": "^6.8.11",
     "framer-motion": "^15.0.3",
     "lucide-vue-next": "^1.0.0",
     "tailwindcss": "^4.3.5",
