@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { CaptureSlide } from '@/@types/landing'
 import { animate, stagger } from 'framer-motion/dom'
 import {
   ArrowRight,
@@ -23,21 +24,6 @@ import tutorialImg from '@/assets/samples/capture-tutorial.jpg'
 const emit = defineEmits<{
   (e: 'sign-up'): void
 }>()
-
-interface CaptureSlide {
-  id: string
-  image: string
-  imageAlt: string
-  category: string
-  categoryTone: string
-  savedDate: string
-  highlightBadge: string
-  title: string
-  subtitle: string
-  description: string
-  source: string
-  tags: string[]
-}
 
 const slides: CaptureSlide[] = [
   {
