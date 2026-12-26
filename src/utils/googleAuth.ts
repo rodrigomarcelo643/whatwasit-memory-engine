@@ -1,26 +1,11 @@
+import type { GoogleAccountsOAuth2 } from '@/@types/desktop'
+
 /**
  * Lightweight Google Identity Services (GIS) OAuth2 helper.
  * Reads VITE_GOOGLE_CLIENT_ID from .env and opens Google's official OAuth popup
  * requesting verified email + profile scope.
  */
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client'
-
-interface GoogleTokenResponse {
-  access_token?: string
-  error?: string
-  error_description?: string
-}
-
-interface GoogleAccountsOAuth2 {
-  initTokenClient: (config: {
-    client_id: string
-    scope: string
-    callback: (response: GoogleTokenResponse) => void
-    error_callback?: (err: { type?: string; message?: string }) => void
-  }) => {
-    requestAccessToken: (overrideConfig?: { prompt?: string }) => void
-  }
-}
 
 declare global {
   interface Window {
@@ -49,7 +34,11 @@ function loadGoogleIdentityScript(): Promise<void> {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${GIS_SCRIPT_URL}"]`)
     if (existing) {
       existing.addEventListener('load', () => resolve(), { once: true })
-      existing.addEventListener('error', () => reject(new Error('Failed to load Google Sign-In script.')), { once: true })
+      existing.addEventListener(
+        'error',
+        () => reject(new Error('Failed to load Google Sign-In script.')),
+        { once: true },
+      )
       return
     }
     const script = document.createElement('script')
@@ -57,7 +46,8 @@ function loadGoogleIdentityScript(): Promise<void> {
     script.async = true
     script.defer = true
     script.onload = () => resolve()
-    script.onerror = () => reject(new Error('Failed to load Google Sign-In script. Check your internet connection.'))
+    script.onerror = () =>
+      reject(new Error('Failed to load Google Sign-In script. Check your internet connection.'))
     document.head.appendChild(script)
   })
 
