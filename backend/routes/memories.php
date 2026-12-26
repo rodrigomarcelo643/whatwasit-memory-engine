@@ -43,6 +43,8 @@ function formatMemoryRow(array $row, array $tags): array
         'image' => $row['image_url'],
         'fileSizeBytes' => (int) ($row['file_size_bytes'] ?? 0),
         'isSynced' => (bool) $row['is_synced'],
+        'shareToken' => $row['share_token'] ?? null,
+        'shareExpiresAt' => $row['share_expires_at'] ?? null,
         'tags' => $tags,
         'savedAgo' => formatSavedAgo($row['created_at']),
         'savedDaysAgo' => $daysAgo,
