@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import type { CapabilityRow } from '@/@types/landing'
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -44,15 +45,17 @@ const emit = defineEmits<{
   (e: 'sign-up'): void
 }>()
 
-interface CapabilityRow {
-  feature: string
-  offline: 'yes' | 'limited' | 'no'
-  online: 'yes'
-}
-
 const capabilities: CapabilityRow[] = [
-  { feature: 'Save photos, screenshots & notes (Guest or Signed-in)', offline: 'yes', online: 'yes' },
-  { feature: 'Local-First AI Assistant (Ctrl+V logging, search & summaries)', offline: 'yes', online: 'yes' },
+  {
+    feature: 'Save photos, screenshots & notes (Guest or Signed-in)',
+    offline: 'yes',
+    online: 'yes',
+  },
+  {
+    feature: 'Local-First AI Assistant (Ctrl+V logging, search & summaries)',
+    offline: 'yes',
+    online: 'yes',
+  },
   { feature: 'Local Vault auto-organizer (PDFs, PNGs, JPGs)', offline: 'yes', online: 'yes' },
   { feature: 'My Computer strictly-local visual file explorer', offline: 'yes', online: 'yes' },
   { feature: '4-digit Vault MPIN Lock & Memory Book compiler', offline: 'yes', online: 'yes' },
@@ -78,11 +81,15 @@ const capabilities: CapabilityRow[] = [
       <!-- Section Header + Local-to-Cloud Sync Visual Strip -->
       <div class="grid items-end gap-8 lg:grid-cols-12">
         <div data-reveal-left class="lg:col-span-7">
-          <p class="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] text-brand-indigo uppercase">
+          <p
+            class="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] text-brand-indigo uppercase"
+          >
             <Layers class="h-3.5 w-3.5" />
             Offline-First Storage & Cloud Sync
           </p>
-          <h2 class="font-display mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+          <h2
+            class="font-display mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl"
+          >
             Fast without signal. Seamlessly synced when online.
           </h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
@@ -98,7 +105,9 @@ const capabilities: CapabilityRow[] = [
             class="flex items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white/95 p-4 shadow-xs"
           >
             <div class="flex items-center gap-2.5">
-              <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-brand-deep">
+              <span
+                class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-brand-deep"
+              >
                 <Database class="h-5 w-5" />
               </span>
               <div>
@@ -110,7 +119,9 @@ const capabilities: CapabilityRow[] = [
             <ArrowLeftRight class="h-4 w-4 shrink-0 text-brand-indigo" />
 
             <div class="flex items-center gap-2.5">
-              <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-brand-purple">
+              <span
+                class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-brand-purple"
+              >
                 <Cloud class="h-5 w-5" />
               </span>
               <div>
@@ -130,7 +141,9 @@ const capabilities: CapabilityRow[] = [
         <div class="overflow-x-auto">
           <table class="w-full min-w-[520px] border-collapse text-left">
             <thead>
-              <tr class="border-b border-slate-200 bg-slate-50/80 text-xs font-bold tracking-wider text-slate-500 uppercase">
+              <tr
+                class="border-b border-slate-200 bg-slate-50/80 text-xs font-bold tracking-wider text-slate-500 uppercase"
+              >
                 <th class="px-6 py-4">Feature</th>
                 <th class="px-6 py-4 text-center">
                   <span class="inline-flex items-center gap-1.5 text-slate-800">
@@ -209,27 +222,28 @@ const capabilities: CapabilityRow[] = [
           </p>
         </div>
 
-        <BaseButton
-          variant="inverse"
-          size="lg"
-          class="relative shrink-0"
-          @click="emit('sign-up')"
-        >
+        <BaseButton variant="inverse" size="lg" class="relative shrink-0" @click="emit('sign-up')">
           <span>Get Started</span>
-          <ArrowUpRight class="h-4 w-4 text-brand-indigo transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          <ArrowUpRight
+            class="h-4 w-4 text-brand-indigo transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
         </BaseButton>
       </div>
 
       <!-- Compact Footer with App Download Badges -->
       <footer class="mt-12 border-t border-slate-200/80 pt-8">
         <!-- App Download Row (Microsoft Windows + Google Play — classic store badges) -->
-        <div class="mb-7 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-2xs sm:flex-row">
+        <div
+          id="download"
+          class="mb-7 flex scroll-mt-24 flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-2xs sm:flex-row"
+        >
           <div class="text-center sm:text-left">
             <p class="font-display text-sm font-extrabold text-slate-950">
               Take WhatWasIT? Everywhere
             </p>
             <p class="mt-0.5 text-xs text-slate-500">
-              Download for Windows Desktop for native screenshot &amp; Downloads organizing, or get it on Android.
+              Download for Windows Desktop for native screenshot &amp; Downloads organizing, or get
+              it on Android.
             </p>
           </div>
 
@@ -248,7 +262,9 @@ const capabilities: CapabilityRow[] = [
                 <rect x="12.8" y="12.8" width="9.2" height="9.2" fill="#FFB900" />
               </svg>
               <div class="leading-none">
-                <span class="block text-[9px] font-semibold tracking-wider text-neutral-200 uppercase">
+                <span
+                  class="block text-[9px] font-semibold tracking-wider text-neutral-200 uppercase"
+                >
                   Download for
                 </span>
                 <span class="mt-0.5 block text-[17px] font-semibold tracking-tight text-white">
@@ -264,13 +280,21 @@ const capabilities: CapabilityRow[] = [
               @click="handlePlayStoreClick"
             >
               <svg class="h-7 w-7 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#00D2FF" d="M3.6 2.4c-.3.3-.6.8-.6 1.5v16.2c0 .7.3 1.2.6 1.5l.1.1 9.1-9.1v-.2L3.7 2.3l-.1.1Z" />
-                <path fill="#00F076" d="m15.8 15.6-3-3v-.2l3-3 .1.1 3.6 2c1 .6 1 1.5 0 2.1l-3.6 2-.1 0Z" />
+                <path
+                  fill="#00D2FF"
+                  d="M3.6 2.4c-.3.3-.6.8-.6 1.5v16.2c0 .7.3 1.2.6 1.5l.1.1 9.1-9.1v-.2L3.7 2.3l-.1.1Z"
+                />
+                <path
+                  fill="#00F076"
+                  d="m15.8 15.6-3-3v-.2l3-3 .1.1 3.6 2c1 .6 1 1.5 0 2.1l-3.6 2-.1 0Z"
+                />
                 <path fill="#FF3A44" d="M15.9 15.5 12.8 12.4 3.6 21.6c.3.4.9.4 1.6 0l10.7-6.1Z" />
                 <path fill="#FFC900" d="M15.9 9.3 5.2 3.2c-.7-.4-1.3-.4-1.6 0l9.2 9.2 3.1-3.1Z" />
               </svg>
               <div class="leading-none">
-                <span class="block text-[9px] font-semibold tracking-wider text-neutral-200 uppercase">
+                <span
+                  class="block text-[9px] font-semibold tracking-wider text-neutral-200 uppercase"
+                >
                   Get it on
                 </span>
                 <span class="mt-0.5 block text-[17px] font-semibold tracking-tight text-white">
@@ -289,14 +313,8 @@ const capabilities: CapabilityRow[] = [
           </p>
 
           <div class="inline-flex items-center gap-2">
-            <span class="text-xs font-medium text-slate-500">
-              Powered by
-            </span>
-            <img
-              :src="devLogo"
-              alt="MarDev"
-              class="h-6 w-auto object-contain"
-            />
+            <span class="text-xs font-medium text-slate-500"> Powered by </span>
+            <img :src="devLogo" alt="MarDev" class="h-6 w-auto object-contain" />
           </div>
         </div>
       </footer>
