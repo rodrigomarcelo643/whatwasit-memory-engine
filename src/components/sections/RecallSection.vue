@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import type { DemoQuery } from '@/@types/landing'
 import { animate } from 'framer-motion/dom'
 import {
   FileText,
@@ -18,16 +19,6 @@ import sneakersImg from '@/assets/samples/capture-sneakers.jpg'
 const sectionRef = ref<HTMLElement | null>(null)
 const resultCardRef = ref<HTMLElement | null>(null)
 useScrollReveal(sectionRef, { staggerStep: 0.08 })
-
-interface DemoQuery {
-  query: string
-  image: string
-  resultTitle: string
-  category: string
-  savedAgo: string
-  matchReason: string
-  snippet: string
-}
 
 const demoQueries: DemoQuery[] = [
   {
