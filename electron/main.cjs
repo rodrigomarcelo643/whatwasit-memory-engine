@@ -16,6 +16,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const isDev = Boolean(process.env.ELECTRON_START_URL)
+
+// Set clean OS App Name & Windows AppUserModelId so Windows Toast notifications show "WhatWasIT?" instead of "electron.app.WhatWasIT?"
+app.setName('WhatWasIT?')
+if (process.platform === 'win32') {
+  app.setAppUserModelId('WhatWasIT?')
+}
 let mainWindow = null
 let tray = null
 let isQuitting = false
@@ -148,6 +154,61 @@ function nextSequencePrefix(targetDir, dayPrefix) {
   return String(maxSeq + 1).padStart(3, '0')
 }
 
+let organizerPrefs = {
+  mode: 'by-name',
+  rootFolderName: 'Organized-Files',
+  addDatePrefix: false,
+  groupByFirstLetter: true,
+  nameRules: [
+    { id: 'rule-receipts', keyword: 'receipt, invoice, bill, payment', folderName: 'Receipts' },
+    { id: 'rule-work', keyword: 'resume, cv, report, doc, contract', folderName: 'Work & Docs' },
+    { id: 'rule-snips', keyword: 'screenshot, snip, capture, img', folderName: 'Screenshots' },
+  ],
+}
+
+function sanitizeNodeName(name, fallback) {
+  const cleaned = String(name || '')
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+    .trim()
+    .replace(/\.+$/, '')
+  return cleaned || fallback
+}
+
+function resolveNodeFolderForFile(baseName) {
+  if (organizerPrefs.mode === 'by-name') {
+    const lower = baseName.toLowerCase()
+    const rules = Array.isArray(organizerPrefs.nameRules) ? organizerPrefs.nameRules : []
+    for (const rule of rules) {
+      const folder = sanitizeNodeName(rule?.folderName, '')
+      if (!folder) continue
+      const keywords = String(rule?.keyword || '')
+        .split(',')
+        .map((k) => k.trim().toLowerCase())
+        .filter(Boolean)
+      if (keywords.some((kw) => lower.includes(kw))) {
+        return folder
+      }
+    }
+    if (organizerPrefs.groupByFirstLetter) {
+      const stripped = baseName.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, '').trim()
+      const ch = stripped.charAt(0).toUpperCase()
+      return /^[A-Z]$/.test(ch) ? ch : '0-9 & Symbols'
+    }
+  }
+  return classifyExtension(baseName)
+}
+
+function ensureUniqueNodeFileName(dir, desiredName) {
+  if (!fs.existsSync(path.join(dir, desiredName))) return desiredName
+  const ext = path.extname(desiredName)
+  const base = ext ? desiredName.slice(0, -ext.length) : desiredName
+  let n = 2
+  while (fs.existsSync(path.join(dir, `${base} (${n})${ext}`))) {
+    n++
+  }
+  return `${base} (${n})${ext}`
+}
+
 function organizeSingleFileInNode(filePath) {
   if (!organizerOutputDir || !fs.existsSync(filePath)) return null
   const stat = fs.statSync(filePath)
@@ -156,14 +217,20 @@ function organizeSingleFileInNode(filePath) {
   const baseName = path.basename(filePath)
   if (isTemporaryDownload(baseName)) return null
 
-  const category = classifyExtension(baseName)
+  const category = resolveNodeFolderForFile(baseName)
   const { monthFolder, dayPrefix } = formatDateParts(stat.mtimeMs)
-  const destDir = path.join(organizerOutputDir, monthFolder, category)
+  const isDatedMode = organizerPrefs.mode === 'by-date-type'
+  const destDir = isDatedMode
+    ? path.join(organizerOutputDir, monthFolder, category)
+    : path.join(organizerOutputDir, category)
   fs.mkdirSync(destDir, { recursive: true })
 
-  // Preserve sequential date prefix without duplicating if already dated
   const alreadyDated = /^\d{4}-\d{2}-\d{2}_\d{3}_/.test(baseName)
-  const finalName = alreadyDated ? baseName : `${dayPrefix}_${nextSequencePrefix(destDir, dayPrefix)}_${baseName}`
+  const rawFinalName =
+    organizerPrefs.addDatePrefix && !alreadyDated
+      ? `${dayPrefix}_${nextSequencePrefix(destDir, dayPrefix)}_${baseName}`
+      : baseName
+  const finalName = ensureUniqueNodeFileName(destDir, rawFinalName)
   const destPath = path.join(destDir, finalName)
 
   try {
@@ -180,7 +247,7 @@ function organizeSingleFileInNode(filePath) {
     category,
     monthFolder,
     dayPrefix,
-    relativePath: `${monthFolder}/${category}/${finalName}`,
+    relativePath: isDatedMode ? `${monthFolder}/${category}/${finalName}` : `${category}/${finalName}`,
     fullPath: destPath,
     sizeBytes: stat.size,
     ext: path.extname(baseName).replace('.', '').toLowerCase(),
@@ -215,29 +282,67 @@ function scanAndOrganizeAllInNode() {
 function listOrganizedTreeInNode() {
   if (!organizerOutputDir || !fs.existsSync(organizerOutputDir)) return []
   const items = []
-  for (const monthEntry of fs.readdirSync(organizerOutputDir, { withFileTypes: true })) {
-    if (!monthEntry.isDirectory()) continue
-    const monthPath = path.join(organizerOutputDir, monthEntry.name)
-    for (const catEntry of fs.readdirSync(monthPath, { withFileTypes: true })) {
-      if (!catEntry.isDirectory()) continue
-      const catPath = path.join(monthPath, catEntry.name)
-      for (const fileEntry of fs.readdirSync(catPath, { withFileTypes: true })) {
-        if (!fileEntry.isFile()) continue
-        const fullPath = path.join(catPath, fileEntry.name)
-        const stat = fs.statSync(fullPath)
+  for (const level1 of fs.readdirSync(organizerOutputDir, { withFileTypes: true })) {
+    const level1Path = path.join(organizerOutputDir, level1.name)
+    if (level1.isFile()) {
+      const stat = fs.statSync(level1Path)
+      const { monthFolder, dayPrefix } = formatDateParts(stat.mtimeMs)
+      items.push({
+        id: `root-${level1.name}`,
+        originalName: level1.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
+        organizedName: level1.name,
+        category: 'Root',
+        monthFolder,
+        dayPrefix,
+        relativePath: level1.name,
+        fullPath: level1Path,
+        sizeBytes: stat.size,
+        ext: path.extname(level1.name).replace('.', '').toLowerCase(),
+        organizedAt: new Date(stat.mtimeMs).toISOString(),
+      })
+      continue
+    }
+    if (!level1.isDirectory()) continue
+    const isMonthDir = /^\d{4}-\d{2}$/.test(level1.name)
+
+    for (const level2 of fs.readdirSync(level1Path, { withFileTypes: true })) {
+      const level2Path = path.join(level1Path, level2.name)
+      if (level2.isFile()) {
+        const stat = fs.statSync(level2Path)
+        const { monthFolder, dayPrefix } = formatDateParts(stat.mtimeMs)
         items.push({
-          id: `${monthEntry.name}-${catEntry.name}-${fileEntry.name}`,
-          originalName: fileEntry.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
-          organizedName: fileEntry.name,
-          category: catEntry.name,
-          monthFolder: monthEntry.name,
-          dayPrefix: fileEntry.name.slice(0, 10),
-          relativePath: `${monthEntry.name}/${catEntry.name}/${fileEntry.name}`,
-          fullPath,
+          id: `${level1.name}-${level2.name}`,
+          originalName: level2.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
+          organizedName: level2.name,
+          category: level1.name,
+          monthFolder: isMonthDir ? level1.name : monthFolder,
+          dayPrefix,
+          relativePath: `${level1.name}/${level2.name}`,
+          fullPath: level2Path,
           sizeBytes: stat.size,
-          ext: path.extname(fileEntry.name).replace('.', '').toLowerCase(),
+          ext: path.extname(level2.name).replace('.', '').toLowerCase(),
           organizedAt: new Date(stat.mtimeMs).toISOString(),
         })
+      } else if (level2.isDirectory()) {
+        for (const level3 of fs.readdirSync(level2Path, { withFileTypes: true })) {
+          if (!level3.isFile()) continue
+          const fullPath = path.join(level2Path, level3.name)
+          const stat = fs.statSync(fullPath)
+          const { monthFolder, dayPrefix } = formatDateParts(stat.mtimeMs)
+          items.push({
+            id: `${level1.name}-${level2.name}-${level3.name}`,
+            originalName: level3.name.replace(/^\d{4}-\d{2}-\d{2}_\d{3}_/, ''),
+            organizedName: level3.name,
+            category: level2.name,
+            monthFolder: isMonthDir ? level1.name : monthFolder,
+            dayPrefix,
+            relativePath: `${level1.name}/${level2.name}/${level3.name}`,
+            fullPath,
+            sizeBytes: stat.size,
+            ext: path.extname(level3.name).replace('.', '').toLowerCase(),
+            organizedAt: new Date(stat.mtimeMs).toISOString(),
+          })
+        }
       }
     }
   }
@@ -258,8 +363,8 @@ function startNodeFolderWatcher() {
           const rec = organizeSingleFileInNode(fullPath)
           if (rec && Notification.isSupported()) {
             new Notification({
-              title: 'WhatWasIT? — File Organized',
-              body: `${rec.originalName} → ${rec.monthFolder}/${rec.category}`,
+              title: 'File Organized',
+              body: `${rec.originalName} → ${rec.category}`,
               icon: getAppIconPath(),
             }).show()
           }
@@ -438,7 +543,7 @@ function startOsClipboardWatcher() {
       // Show native OS notification so the user can click it from ANY external app!
       if (Notification.isSupported()) {
         const notif = new Notification({
-          title: 'WhatWasIT? — Screenshot Captured',
+          title: 'Screenshot Captured',
           body: `Click to save "${payload.fileName}" (${sizeKb} KB) to your Memory Vault.`,
           icon: getAppIconPath(),
         })
@@ -472,6 +577,25 @@ app.whenReady().then(() => {
   ipcMain.handle('desktop:set-auto-watch', (_event, enabled) => {
     clipboardWatchActive = Boolean(enabled)
     return clipboardWatchActive
+  })
+
+  // On-device OS notifications for Reminders & Memory Resurfacing
+  ipcMain.handle('desktop:notify', (_event, payload) => {
+    if (!Notification.isSupported()) return false
+    const title = String(payload?.title || 'WhatWasIT?').trim() || 'WhatWasIT?'
+    const body = String(payload?.body || '').trim()
+    const targetRoute = typeof payload?.route === 'string' ? payload.route : '/dashboard/resurfacing'
+    const notif = new Notification({
+      title,
+      body,
+      icon: getAppIconPath(),
+    })
+    notif.on('click', () => {
+      showAndFocusWindow()
+      mainWindow?.webContents.send('desktop:navigate', targetRoute)
+    })
+    notif.show()
+    return true
   })
 
   // Native File Organizer IPC handlers
@@ -531,6 +655,65 @@ app.whenReady().then(() => {
     else stopNodeFolderWatcher()
     saveOrganizerConfig()
     return { autoWatch: organizerAutoWatch }
+  })
+
+  ipcMain.handle('organizer:set-config', async (_event, cfg) => {
+    if (cfg && typeof cfg === 'object') {
+      organizerPrefs = {
+        mode: ['by-name', 'by-type', 'by-date-type'].includes(cfg.mode) ? cfg.mode : 'by-name',
+        rootFolderName: sanitizeNodeName(cfg.rootFolderName, 'Organized-Files'),
+        addDatePrefix: Boolean(cfg.addDatePrefix),
+        groupByFirstLetter: typeof cfg.groupByFirstLetter === 'boolean' ? cfg.groupByFirstLetter : true,
+        nameRules: Array.isArray(cfg.nameRules) ? cfg.nameRules : [],
+      }
+      if (organizerSourceDir) {
+        organizerOutputDir = path.join(organizerSourceDir, organizerPrefs.rootFolderName)
+        fs.mkdirSync(organizerOutputDir, { recursive: true })
+      }
+      saveOrganizerConfig()
+    }
+    return {
+      sourceDir: organizerSourceDir,
+      outputDir: organizerOutputDir,
+      autoWatch: organizerAutoWatch,
+      files: listOrganizedTreeInNode(),
+    }
+  })
+
+  ipcMain.handle('organizer:edit-file', async (_event, payload) => {
+    try {
+      const srcPath = payload?.fullPath
+      if (!srcPath || !fs.existsSync(srcPath) || !organizerOutputDir) {
+        return { ok: false, error: 'File not found on disk.', files: listOrganizedTreeInNode() }
+      }
+      const safeName = sanitizeNodeName(payload?.newName, path.basename(srcPath))
+      const safeFolder = sanitizeNodeName(payload?.newFolder, 'Other Files')
+      const destDir = path.join(organizerOutputDir, safeFolder)
+      fs.mkdirSync(destDir, { recursive: true })
+
+      const targetName =
+        path.dirname(srcPath).toLowerCase() === destDir.toLowerCase() &&
+        path.basename(srcPath).toLowerCase() === safeName.toLowerCase()
+          ? safeName
+          : ensureUniqueNodeFileName(destDir, safeName)
+      const destPath = path.join(destDir, targetName)
+
+      if (srcPath !== destPath) {
+        try {
+          fs.renameSync(srcPath, destPath)
+        } catch {
+          fs.copyFileSync(srcPath, destPath)
+          fs.unlinkSync(srcPath)
+        }
+      }
+      return { ok: true, files: listOrganizedTreeInNode() }
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Unable to rename or move file.',
+        files: listOrganizedTreeInNode(),
+      }
+    }
   })
 
   ipcMain.handle('organizer:open-path', async (_event, targetPath) => {
@@ -761,6 +944,113 @@ app.whenReady().then(() => {
       path: fp,
       kind: 'mounted',
     }))
+  })
+
+  // ==================== GitHub Releases Auto-Updater (Windows / macOS / Linux) ====================
+  let autoUpdater = null
+  try {
+    autoUpdater = require('electron-updater').autoUpdater
+  } catch {
+    autoUpdater = null
+  }
+
+  let updaterTimer = null
+  function emitUpdaterStatus(payload) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:status', {
+        currentVersion: app.getVersion(),
+        ...payload,
+      })
+    }
+  }
+
+  if (autoUpdater) {
+    autoUpdater.autoDownload = true
+    autoUpdater.autoInstallOnAppQuit = true
+
+    autoUpdater.on('checking-for-update', () => {
+      emitUpdaterStatus({ state: 'checking' })
+    })
+
+    autoUpdater.on('update-available', (info) => {
+      emitUpdaterStatus({ state: 'available', version: info?.version || 'latest' })
+    })
+
+    autoUpdater.on('update-not-available', () => {
+      emitUpdaterStatus({ state: 'up-to-date' })
+    })
+
+    autoUpdater.on('download-progress', (progress) => {
+      emitUpdaterStatus({
+        state: 'downloading',
+        percent: Math.round(progress?.percent || 0),
+      })
+    })
+
+    autoUpdater.on('update-downloaded', (info) => {
+      const nextVersion = info?.version || 'latest'
+      emitUpdaterStatus({ state: 'downloaded', version: nextVersion })
+
+      if (Notification.isSupported()) {
+        const notif = new Notification({
+          title: 'WhatWasIT? Update Ready',
+          body: `Version ${nextVersion} has been downloaded. Click to restart and install.`,
+          icon: getAppIconPath(),
+        })
+        notif.on('click', () => {
+          isQuitting = true
+          autoUpdater.quitAndInstall(false, true)
+        })
+        notif.show()
+      }
+    })
+
+    autoUpdater.on('error', (err) => {
+      emitUpdaterStatus({
+        state: 'error',
+        message: err && err.message ? err.message : 'Update check failed.',
+      })
+    })
+
+    // Only auto-check GitHub Releases in packaged installed desktop builds
+    if (app.isPackaged) {
+      setTimeout(() => {
+        autoUpdater.checkForUpdatesAndNotify().catch(() => {})
+      }, 5000)
+      updaterTimer = setInterval(() => {
+        autoUpdater.checkForUpdatesAndNotify().catch(() => {})
+      }, 4 * 60 * 60 * 1000)
+    }
+  }
+
+  ipcMain.handle('updater:get-version', () => app.getVersion())
+
+  ipcMain.handle('updater:check', async () => {
+    if (!autoUpdater || !app.isPackaged) {
+      return { ok: false, reason: 'dev-mode', currentVersion: app.getVersion() }
+    }
+    try {
+      await autoUpdater.checkForUpdates()
+      return { ok: true, currentVersion: app.getVersion() }
+    } catch (err) {
+      return { ok: false, reason: err?.message || 'Unable to check updates', currentVersion: app.getVersion() }
+    }
+  })
+
+  ipcMain.handle('updater:install-now', () => {
+    if (autoUpdater && app.isPackaged) {
+      isQuitting = true
+      autoUpdater.quitAndInstall(false, true)
+      return true
+    }
+    return false
+  })
+
+  app.on('before-quit', () => {
+    if (updaterTimer) {
+      clearInterval(updaterTimer)
+      updaterTimer = null
+    }
   })
 
   app.on('activate', () => {
