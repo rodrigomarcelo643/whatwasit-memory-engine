@@ -3,12 +3,16 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { animate, stagger } from 'framer-motion/dom'
 import {
   Banknote,
+  Bot,
   CheckCircle2,
-  Clock,
+  Clapperboard,
+  FolderSync,
   HelpCircle,
+  Laptop,
   MapPin,
   Scan,
   Search,
+  Share2,
   Vault,
   WifiOff,
 } from 'lucide-vue-next'
@@ -72,13 +76,20 @@ const scatteredProblems = [
   {
     id: 'p4',
     img: ojtImg,
-    app: 'Browser / Gallery',
-    lostText: 'Where is my OJT DTR?',
+    app: 'Downloads',
+    lostText: 'Messy PDFs & unnamed files…',
     posClass: 'rotate-6 -translate-y-2',
   },
 ]
 
-const capturePlatforms = ['TikTok', 'Facebook', 'Instagram', 'YouTube', 'Browser', 'Camera']
+const capturePlatforms = [
+  'Memory Feed',
+  'Private Share',
+  'Ctrl+V Local AI',
+  'Custom Local Vault',
+  'My Computer',
+  'Local & Cloud Sync',
+]
 
 const organizedCards = [
   {
@@ -93,10 +104,10 @@ const organizedCards = [
   {
     id: 'o2',
     img: ojtImg,
-    title: 'OJT Hours Log — Week 4',
-    space: 'OJT Tracker',
-    badge: '8 hrs',
-    icon: Clock,
+    title: 'Receipts & Docs — Dec',
+    space: 'Local Vault',
+    badge: 'Auto-Sorted',
+    icon: FolderSync,
     matched: false,
   },
   {
@@ -344,7 +355,7 @@ onBeforeUnmount(() => {
             <span class="text-slate-400">and still lost track?</span>
           </h1>
           <p class="mx-auto mt-2 max-w-lg text-xs font-medium text-slate-500 sm:text-sm">
-            Screenshots from TikTok, Facebook, Instagram, YouTube, browsers, and camera — scattered across your phone.
+            Screenshots, messy Downloads, PDFs, links, and ideas — scattered across your phone and PC.
           </p>
         </div>
 
@@ -454,6 +465,9 @@ onBeforeUnmount(() => {
               <span class="text-slate-900">WhatWas</span><span class="brand-gradient-text">IT?</span>
             </template>
           </p>
+          <p class="mt-3 text-xs font-semibold tracking-wide text-slate-500 sm:text-sm">
+            Swipeable Memory Feed · Private Cloud Sharing · Local-First AI
+          </p>
         </div>
       </div>
 
@@ -520,6 +534,25 @@ onBeforeUnmount(() => {
             <p class="truncate text-[10px] font-semibold text-brand-indigo">{{ card.space }}</p>
           </div>
         </div>
+        <!-- Compact New-Feature Highlights Strip -->
+        <div class="mx-auto mt-4 flex max-w-3xl flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-600">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 shadow-2xs">
+            <Clapperboard class="h-3.5 w-3.5 text-brand-deep" />
+            <span>Vertical Memory Feed</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 shadow-2xs">
+            <Share2 class="h-3.5 w-3.5 text-emerald-600" />
+            <span>Private User Sharing</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 shadow-2xs">
+            <Bot class="h-3.5 w-3.5 text-brand-indigo" />
+            <span>Local-First AI</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 shadow-2xs">
+            <Laptop class="h-3.5 w-3.5 text-brand-purple" />
+            <span>Custom Local Vault</span>
+          </span>
+        </div>
       </div>
 
       <!-- ACT 3: BRAND SIGN-OFF -->
@@ -535,9 +568,9 @@ onBeforeUnmount(() => {
         <p class="mt-2 text-sm font-bold text-slate-700 sm:text-base">
           Save now. Find it whenever you need it.
         </p>
-        <div class="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-[11px] font-semibold text-slate-500 shadow-2xs">
+        <div class="mt-4 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-[11px] font-semibold text-slate-500 shadow-2xs">
           <WifiOff class="h-3.5 w-3.5 text-brand-indigo" />
-          <span>Works Offline · Free Local Vault</span>
+          <span>Memory Feed · Private Sharing · Local AI · Desktop &amp; Mobile</span>
         </div>
       </div>
     </div>
