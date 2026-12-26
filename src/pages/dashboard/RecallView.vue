@@ -1,16 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { ScoredResult } from '@/@types/dashboard'
 import { animate, stagger } from 'framer-motion/dom'
-import {
-  Calendar,
-  Clock,
-  Loader2,
-  MapPin,
-  Scan,
-  Search,
-  Tag,
-  X,
-} from 'lucide-vue-next'
+import { Calendar, Clock, Loader2, MapPin, Scan, Search, X } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseSelect, { type BaseSelectOption } from '@/components/ui/BaseSelect.vue'
 import { useVaultStore, type DemoMemory, type TimeRangeFilter } from '@/composables/useVaultStore'
@@ -44,9 +36,37 @@ const timeOptions: BaseSelectOption[] = [
 
 // Stopwords ignored when parsing natural-language imperfect memories
 const STOP_WORDS = new Set([
-  'that', 'the', 'a', 'an', 'i', 'my', 'me', 'we', 'saw', 'seen', 'about',
-  'with', 'for', 'to', 'of', 'in', 'on', 'at', 'from', 'it', 'is', 'was',
-  'wanted', 'buy', 'last', 'week', 'today', 'month', 'this', 'friend', 'recommended',
+  'that',
+  'the',
+  'a',
+  'an',
+  'i',
+  'my',
+  'me',
+  'we',
+  'saw',
+  'seen',
+  'about',
+  'with',
+  'for',
+  'to',
+  'of',
+  'in',
+  'on',
+  'at',
+  'from',
+  'it',
+  'is',
+  'was',
+  'wanted',
+  'buy',
+  'last',
+  'week',
+  'today',
+  'month',
+  'this',
+  'friend',
+  'recommended',
 ])
 
 // Lightweight semantic synonym expansion for fuzzy recall
@@ -96,12 +116,6 @@ const parsedQuery = computed(() => {
 const effectiveTimeRange = computed<TimeRangeFilter>(() =>
   timeFilter.value !== 'all' ? timeFilter.value : (parsedQuery.value.inferredTime ?? 'all'),
 )
-
-interface ScoredResult {
-  memory: DemoMemory
-  score: number
-  reasons: string[]
-}
 
 const scoredResults = computed<ScoredResult[]>(() => {
   const { raw, keywords, expandedTerms } = parsedQuery.value
@@ -390,7 +404,9 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Animated Gradient Scanning Beam along bottom edge -->
-      <div class="pointer-events-none relative h-[2.5px] w-full overflow-hidden rounded-full bg-slate-100">
+      <div
+        class="pointer-events-none relative h-[2.5px] w-full overflow-hidden rounded-full bg-slate-100"
+      >
         <div
           ref="scanBarRef"
           class="h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-brand-indigo to-brand-purple opacity-0"
@@ -400,9 +416,7 @@ onBeforeUnmount(() => {
 
     <!-- Live Parsed Keywords (only shown when actively searching) -->
     <div v-if="parsedQuery.raw" class="mt-4 flex flex-wrap items-center gap-1.5">
-      <span class="text-[11px] font-bold tracking-wide text-slate-400 uppercase">
-        Detected:
-      </span>
+      <span class="text-[11px] font-bold tracking-wide text-slate-400 uppercase"> Detected: </span>
       <span
         v-for="kw in parsedQuery.keywords"
         :key="kw"
@@ -433,7 +447,9 @@ onBeforeUnmount(() => {
         @click="inspectedMemory = item.memory"
       >
         <!-- Thumbnail -->
-        <div class="relative h-36 w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-24 sm:w-32">
+        <div
+          class="relative h-36 w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-24 sm:w-32"
+        >
           <img
             v-if="item.memory.image"
             :src="item.memory.image"
@@ -464,7 +480,9 @@ onBeforeUnmount(() => {
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep">
+              <span
+                class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep"
+              >
                 {{ item.memory.category }}
               </span>
               <span
@@ -482,27 +500,21 @@ onBeforeUnmount(() => {
           </div>
 
           <h3 class="font-display mt-2 text-base font-extrabold text-slate-950 sm:text-lg">
-            <template
-              v-for="(seg, idx) in highlightSegments(item.memory.title)"
-              :key="`t-${idx}`"
-            >
-              <mark
-                v-if="seg.hit"
-                class="rounded bg-indigo-100/90 px-0.5 text-brand-deep"
-              >{{ seg.text }}</mark>
+            <template v-for="(seg, idx) in highlightSegments(item.memory.title)" :key="`t-${idx}`">
+              <mark v-if="seg.hit" class="rounded bg-indigo-100/90 px-0.5 text-brand-deep">{{
+                seg.text
+              }}</mark>
               <span v-else>{{ seg.text }}</span>
             </template>
           </h3>
 
           <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
-            <template
-              v-for="(seg, idx) in highlightSegments(item.memory.notes)"
-              :key="`n-${idx}`"
-            >
+            <template v-for="(seg, idx) in highlightSegments(item.memory.notes)" :key="`n-${idx}`">
               <mark
                 v-if="seg.hit"
                 class="rounded bg-indigo-100/90 px-0.5 font-semibold text-brand-deep"
-              >{{ seg.text }}</mark>
+                >{{ seg.text }}</mark
+              >
               <span v-else>{{ seg.text }}</span>
             </template>
           </p>
@@ -519,7 +531,8 @@ onBeforeUnmount(() => {
               <mark
                 v-if="seg.hit"
                 class="rounded bg-purple-100/90 px-0.5 font-semibold text-brand-purple"
-              >{{ seg.text }}</mark>
+                >{{ seg.text }}</mark
+              >
               <span v-else>{{ seg.text }}</span>
             </template>
           </p>
@@ -545,12 +558,7 @@ onBeforeUnmount(() => {
         ref="loadMoreSentinelRef"
         class="flex flex-col items-center justify-center gap-2 pt-3"
       >
-        <BaseButton
-          variant="secondary"
-          size="sm"
-          :loading="isLoadingMore"
-          @click="loadNextBatch"
-        >
+        <BaseButton variant="secondary" size="sm" :loading="isLoadingMore" @click="loadNextBatch">
           <Loader2 v-if="isLoadingMore" class="h-3.5 w-3.5 animate-spin" />
           <span>
             {{ isLoadingMore ? 'Loading more memories...' : `Load more (${remainingCount} left)` }}
@@ -572,9 +580,7 @@ onBeforeUnmount(() => {
       class="mt-8 rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center"
     >
       <Search class="mx-auto h-8 w-8 text-slate-300" />
-      <p class="mt-3 text-sm font-bold text-slate-800">
-        No memories matched "{{ searchQuery }}"
-      </p>
+      <p class="mt-3 text-sm font-bold text-slate-800">No memories matched "{{ searchQuery }}"</p>
       <p class="mt-1 text-xs text-slate-500">
         Try simpler keywords like "keyboard", "ramen", "shoes", or switch Timeframe to Any Time.
       </p>
@@ -592,7 +598,9 @@ onBeforeUnmount(() => {
           class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
           @click="inspectedMemory = null"
         />
-        <div class="relative z-10 w-full max-w-[520px] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        <div
+          class="relative z-10 w-full max-w-[520px] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+        >
           <div aria-hidden="true" class="mx-auto mt-3.5 h-1 w-12 rounded-full bg-slate-200/90" />
           <button
             type="button"
@@ -613,10 +621,15 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="mt-4 flex items-center justify-between gap-2">
-              <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-brand-deep">
+              <span
+                class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-brand-deep"
+              >
                 {{ inspectedMemory.category }}
               </span>
-              <span v-if="inspectedMemory.price" class="inline-flex items-center gap-1 text-sm font-extrabold text-slate-900">
+              <span
+                v-if="inspectedMemory.price"
+                class="inline-flex items-center gap-1 text-sm font-extrabold text-slate-900"
+              >
                 <component
                   :is="getDetailBadgeIcon(inspectedMemory.price, inspectedMemory.detailKind)"
                   class="h-3.5 w-3.5 text-brand-indigo"
