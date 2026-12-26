@@ -19,6 +19,7 @@ import {
 } from 'lucide-vue-next'
 import DashboardSidebar from '@/components/dashboard/DashboardSidebar.vue'
 import DesktopScreenshotBanner from '@/components/dashboard/DesktopScreenshotBanner.vue'
+import DesktopUpdateBanner from '@/components/dashboard/DesktopUpdateBanner.vue'
 import LogoutConfirmModal from '@/components/dashboard/LogoutConfirmModal.vue'
 import MobileBottomNav from '@/components/dashboard/MobileBottomNav.vue'
 import QuickCaptureModal from '@/components/dashboard/QuickCaptureModal.vue'
@@ -32,8 +33,10 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import PageSkeleton, { type SkeletonVariant } from '@/components/ui/PageSkeleton.vue'
 import { useDesktopCapture } from '@/composables/useDesktopCapture'
+import { useDeviceNotifications } from '@/composables/useDeviceNotifications'
 import { useVaultStore } from '@/composables/useVaultStore'
 import { useVaultTour } from '@/composables/useVaultTour'
+import { formatBadgeCount } from '@/utils/formatBadgeCount'
 import type { MemoryDetailKind } from '@/utils/memoryDetails'
 
 const props = withDefaults(
@@ -52,7 +55,6 @@ const {
   userName,
   userEmail,
   userAvatar,
-  isGuestMode,
   isCloudAuthModalOpen,
   vaultLockEnabled,
   isOfflineMode,
@@ -85,6 +87,7 @@ const tourMenuRef = ref<HTMLElement | null>(null)
 const isTourMenuOpen = ref(false)
 const { isTourActive, currentStep, startFullTour, startPageTour, hasSeenTour } = useVaultTour()
 const { startDesktopListeners, stopDesktopListeners } = useDesktopCapture()
+const { startResurfacingNotifier, stopResurfacingNotifier } = useDeviceNotifications()
 
 // Global Dashboard & Page Skeleton States
 const isDashboardBooting = ref(true)
@@ -142,7 +145,9 @@ const currentSectionLabel = computed(() => {
     return decodeURIComponent(route.params.space)
   }
   const map: Record<string, string> = {
-    '/dashboard': 'Memory Library',
+    '/dashboard': 'Memory Feed',
+    '/dashboard/feed': 'Memory Feed',
+    '/dashboard/library': 'Memory Library',
     '/dashboard/vault-board': 'Vault Board',
     '/dashboard/recall': 'Recall Search',
     '/dashboard/collections': 'Collections',
@@ -150,6 +155,7 @@ const currentSectionLabel = computed(() => {
     '/dashboard/resurfacing': 'Resurfacing',
     '/dashboard/local-files': 'Local Vault',
     '/dashboard/my-computer': 'My Computer',
+    '/dashboard/ai': 'Vault AI',
     '/dashboard/settings': 'Settings',
   }
   return map[route.path] ?? 'Memory Library'
@@ -168,18 +174,24 @@ const currentSkeletonVariant = computed<SkeletonVariant>(() => {
 async function animateShellReveal() {
   await nextTick()
   if (sidebarRevealRef.value) {
-    animate(
+    const anim = animate(
       sidebarRevealRef.value,
       { opacity: [0, 1], x: [-10, 0] },
       { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
     )
+    void anim.finished.then(() => {
+      if (sidebarRevealRef.value) sidebarRevealRef.value.style.transform = ''
+    })
   }
   if (navbarRevealRef.value) {
-    animate(
+    const anim = animate(
       navbarRevealRef.value,
       { opacity: [0, 1], y: [-8, 0] },
       { duration: 0.34, delay: 0.04, ease: [0.22, 1, 0.36, 1] },
     )
+    void anim.finished.then(() => {
+      if (navbarRevealRef.value) navbarRevealRef.value.style.transform = ''
+    })
   }
   if (pageContentRef.value) {
     animate(
@@ -203,6 +215,7 @@ async function animatePageReveal() {
 
 const SIDEBAR_TOUR_TARGETS = new Set([
   '[data-tour="quick-capture"]',
+  '[data-tour="nav-feed"]',
   '[data-tour="nav-library"]',
   '[data-tour="nav-board"]',
   '[data-tour="nav-book"]',
@@ -210,6 +223,7 @@ const SIDEBAR_TOUR_TARGETS = new Set([
   '[data-tour="nav-collections"]',
   '[data-tour="nav-connections"]',
   '[data-tour="nav-local-files"]',
+  '[data-tour="nav-my-computer"]',
   '[data-tour="nav-resurfacing"]',
   '[data-tour="vault-spaces"]',
   '[data-tour="sidebar-plan"]',
@@ -304,6 +318,7 @@ onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown)
   document.addEventListener('mousedown', handleOutsideClick)
   startDesktopListeners()
+  startResurfacingNotifier(router)
   void hydrateFromBackend()
   if (props.ready && !isVaultOpening.value) {
     startBootSequence()
@@ -314,6 +329,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
   document.removeEventListener('mousedown', handleOutsideClick)
   stopDesktopListeners()
+  stopResurfacingNotifier()
   if (bootTimer) clearTimeout(bootTimer)
   if (routeTimer) clearTimeout(routeTimer)
 })
@@ -355,15 +371,15 @@ function submitNewSpace() {
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-slate-50 text-slate-900">
+  <div class="flex min-h-screen bg-slate-50 text-slate-900 lg:h-screen lg:overflow-hidden">
     <!-- Left Sidebar (Desktop lg+ only; mobile uses the Curved Mobile Bottom Nav) -->
-    <div v-if="isDashboardBooting" class="hidden lg:block lg:shrink-0">
+    <div v-if="isDashboardBooting" class="hidden lg:block lg:h-screen lg:shrink-0">
       <PageSkeleton
         variant="sidebar"
         :collapsed="sidebarCollapsed"
       />
     </div>
-    <div v-else ref="sidebarRevealRef" class="hidden lg:block lg:shrink-0">
+    <div v-else ref="sidebarRevealRef" class="hidden lg:block lg:h-screen lg:shrink-0">
       <DashboardSidebar
         :spaces="spaces"
         :collapsed="sidebarCollapsed"
@@ -382,14 +398,14 @@ function submitNewSpace() {
       />
     </div>
 
-    <!-- Right Workspace -->
-    <div class="flex min-w-0 flex-1 flex-col">
+    <!-- Right Workspace (Independent scroll container on desktop so Sidebar is never affected) -->
+    <div class="flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-y-auto">
       <!-- Dashboard Top Navbar (Skeleton during initial boot, then smooth reveal) -->
       <PageSkeleton v-if="isDashboardBooting" variant="navbar" />
       <header
         v-else
         ref="navbarRevealRef"
-        class="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl supports-[backdrop-filter]:bg-white/75 sm:px-6 lg:px-8"
+        class="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl supports-[backdrop-filter]:bg-white/75 sm:px-6 lg:px-8"
       >
         <!-- Left: Mobile Brand Mark + Desktop Breadcrumb -->
         <div class="flex min-w-0 items-center gap-3">
@@ -537,7 +553,7 @@ function submitNewSpace() {
               v-if="activeReminders.length > 0"
               class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-indigo px-1 text-[9px] font-bold text-white ring-2 ring-white"
             >
-              {{ activeReminders.length }}
+              {{ formatBadgeCount(activeReminders.length) }}
             </span>
           </button>
 
@@ -677,6 +693,9 @@ function submitNewSpace() {
 
     <!-- Desktop Snipping Tool / Screenshots Folder Detection Toast -->
     <DesktopScreenshotBanner />
+
+    <!-- Electron Desktop Auto-Updater Banner (GitHub Releases) -->
+    <DesktopUpdateBanner />
 
     <!-- Local-First + Cloud Smart AI Orchestrator (Ctrl+V Screenshot Logging & Local File Commands) -->
     <VaultAiOrchestrator />
