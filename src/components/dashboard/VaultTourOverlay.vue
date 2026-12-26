@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { HighlightRect } from '@/@types/ui'
 import { useRouter } from 'vue-router'
 import { animate } from 'framer-motion/dom'
 import { ArrowLeft, ArrowRight, Check, Lightbulb, X } from 'lucide-vue-next'
@@ -18,13 +19,6 @@ const {
   prevStep,
   endTour,
 } = useVaultTour()
-
-interface HighlightRect {
-  top: number
-  left: number
-  width: number
-  height: number
-}
 
 const targetRect = ref<HighlightRect | null>(null)
 const tooltipRef = ref<HTMLElement | null>(null)
