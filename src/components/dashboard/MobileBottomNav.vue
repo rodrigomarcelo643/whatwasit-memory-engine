@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { BottomTab, LauncherTile } from '@/@types/dashboard'
 import {
   BellRing,
   BookOpen,
   CircleUserRound,
+  Clapperboard,
   Cloud,
   FolderKanban,
   FolderSync,
@@ -22,6 +24,7 @@ import {
 import VaultPetMascot from '@/components/dashboard/VaultPetMascot.vue'
 import { useVaultAi } from '@/composables/useVaultAi'
 import { useVaultStore } from '@/composables/useVaultStore'
+import { formatBadgeCount } from '@/utils/formatBadgeCount'
 
 const props = defineProps<{
   spaces: string[]
@@ -37,20 +40,13 @@ const emit = defineEmits<{
 
 const route = useRoute()
 const router = useRouter()
-const { openPanel: openAiPanel, isPanelOpen: isAiOpen, isCloudAiActive } = useVaultAi()
+const { isCloudAiActive } = useVaultAi()
 const { currentPlan, cloudUsedLabel } = useVaultStore()
 
 const isLauncherOpen = ref(false)
 
-interface BottomTab {
-  id: 'library' | 'recall' | 'hub' | 'files' | 'settings'
-  label: string
-  to?: string
-  icon: Component
-}
-
 const tabs: BottomTab[] = [
-  { id: 'library', label: 'Library', to: '/dashboard', icon: LayoutGrid },
+  { id: 'library', label: 'Feed', to: '/dashboard', icon: Clapperboard },
   { id: 'recall', label: 'Recall', to: '/dashboard/recall', icon: Search },
   { id: 'hub', label: 'All Apps', icon: Plus },
   { id: 'files', label: 'Local', to: '/dashboard/local-files', icon: FolderSync },
@@ -61,7 +57,7 @@ const tabs: BottomTab[] = [
 const activeTabId = computed<'library' | 'recall' | 'hub' | 'files' | 'settings'>(() => {
   if (isLauncherOpen.value) return 'hub'
   const path = route.path
-  if (path === '/dashboard' || path.startsWith('/dashboard/space/')) return 'library'
+  if (path === '/dashboard' || path === '/dashboard/feed') return 'library'
   if (path.startsWith('/dashboard/recall')) return 'recall'
   if (path.startsWith('/dashboard/local-files') || path.startsWith('/dashboard/my-computer'))
     return 'files'
@@ -69,17 +65,15 @@ const activeTabId = computed<'library' | 'recall' | 'hub' | 'files' | 'settings'
   return 'hub'
 })
 
-interface LauncherTile {
-  id: string
-  label: string
-  sub: string
-  icon: Component
-  iconBg: string
-  to?: string
-  badge?: number
-}
-
 const workspaceTiles = computed<LauncherTile[]>(() => [
+  {
+    id: 'library',
+    label: 'Memory Library',
+    sub: 'Grid & slides',
+    icon: LayoutGrid,
+    iconBg: 'bg-blue-50 text-brand-deep',
+    to: '/dashboard/library',
+  },
   {
     id: 'board',
     label: 'Vault Board',
@@ -154,7 +148,9 @@ function triggerQuickCapture() {
 
 function triggerOpenAi() {
   isLauncherOpen.value = false
-  openAiPanel()
+  if (route.path !== '/dashboard/ai') {
+    router.push('/dashboard/ai')
+  }
 }
 
 function triggerAddSpace() {
@@ -328,7 +324,7 @@ onBeforeUnmount(() => {
                 v-if="tile.badge && tile.badge > 0"
                 class="absolute top-2 right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-indigo px-1 text-[9px] font-bold text-white"
               >
-                {{ tile.badge }}
+                {{ formatBadgeCount(tile.badge) }}
               </span>
             </button>
           </div>
@@ -384,7 +380,11 @@ onBeforeUnmount(() => {
   </Teleport>
 
   <!-- Curved-Cradle Mobile Bottom Navigation Bar with Permanently Elevated Center Circle -->
-  <nav aria-label="Mobile Navigation" class="fixed inset-x-3 bottom-3 z-[74] lg:hidden">
+  <nav
+    data-tour="mobile-bottom-nav"
+    aria-label="Mobile Navigation"
+    class="fixed inset-x-3 bottom-3 z-[74] lg:hidden"
+  >
     <div class="relative mx-auto h-[68px] max-w-md select-none">
       <!-- White Rounded Bar with Centered Concave Cradle Cutout -->
       <div
@@ -415,6 +415,7 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
+              data-tour="mobile-hub-btn"
               :aria-label="isLauncherOpen ? 'Close All Apps' : 'Open All Apps'"
               :aria-expanded="isLauncherOpen"
               class="mobile-center-fab absolute -top-7 left-1/2 flex h-14 w-14 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border-[3.5px] border-white bg-gradient-to-br from-brand-deep via-brand-indigo to-brand-purple text-white shadow-[0_14px_28px_-6px_rgba(79,70,229,0.58)] focus:outline-none active:scale-92"
@@ -430,9 +431,9 @@ onBeforeUnmount(() => {
                 :class="isLauncherOpen ? 'rotate-45' : ''"
               />
 
-              <!-- Tiny AI Active Indicator Dot when AI Panel is Open -->
+              <!-- Tiny AI Active Indicator Dot when on Vault AI page -->
               <span
-                v-if="isAiOpen && !isLauncherOpen"
+                v-if="route.path === '/dashboard/ai' && !isLauncherOpen"
                 aria-hidden="true"
                 class="absolute top-0 right-0 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"
               />
