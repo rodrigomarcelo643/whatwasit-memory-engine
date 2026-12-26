@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { SidebarNavGroup } from '@/@types/dashboard'
 import {
   ArrowUpRight,
   BellRing,
@@ -9,6 +10,7 @@ import {
   ChevronUp,
   ChevronsLeft,
   ChevronsRight,
+  Clapperboard,
   Crown,
   DoorOpen,
   EllipsisVertical,
@@ -27,6 +29,7 @@ import {
 } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
+import { formatBadgeCount } from '@/utils/formatBadgeCount'
 import mainLogo from '@/assets/logo/main_logo.png'
 
 const props = defineProps<{
@@ -87,20 +90,6 @@ function handleAccountLogout() {
 // On mobile drawer, ALWAYS show full labels even if desktop rail was collapsed
 const isCompact = computed(() => props.collapsed && !props.mobileOpen)
 
-interface SidebarNavItem {
-  to: string
-  label: string
-  icon: Component
-  tourId: string
-  badge?: number
-}
-
-interface SidebarNavGroup {
-  id: string
-  label: string
-  items: SidebarNavItem[]
-}
-
 const navGroups = computed<SidebarNavGroup[]>(() => [
   {
     id: 'vault',
@@ -108,10 +97,16 @@ const navGroups = computed<SidebarNavGroup[]>(() => [
     items: [
       {
         to: '/dashboard',
+        label: 'Memory Feed',
+        icon: Clapperboard,
+        tourId: 'nav-feed',
+        badge: props.totalMemories,
+      },
+      {
+        to: '/dashboard/library',
         label: 'Memory Library',
         icon: LayoutGrid,
         tourId: 'nav-library',
-        badge: props.totalMemories,
       },
       { to: '/dashboard/vault-board', label: 'Vault Board', icon: Vault, tourId: 'nav-board' },
       { to: '/dashboard/book', label: 'Memory Book', icon: BookOpen, tourId: 'nav-book' },
@@ -382,7 +377,7 @@ function go(path: string) {
                   isNavActive(item.to) ? 'bg-brand-indigo text-white' : 'bg-slate-100 text-slate-500'
                 "
               >
-                {{ item.badge }}
+                {{ formatBadgeCount(item.badge) }}
               </span>
 
               <!-- Small dot badge on collapsed rail if item has count -->
@@ -402,7 +397,7 @@ function go(path: string) {
                   v-if="item.badge !== undefined && item.badge > 0"
                   class="rounded-full bg-white/15 px-1.5 py-0.2 text-[10px] font-bold"
                 >
-                  {{ item.badge }}
+                  {{ formatBadgeCount(item.badge) }}
                 </span>
               </span>
             </button>
