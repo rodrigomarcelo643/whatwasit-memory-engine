@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import type { VaultCollection } from '@/@types/landing'
 import { animate, stagger } from 'framer-motion/dom'
 import { BellRing, FolderKanban, Lock, Plus, ShieldCheck } from 'lucide-vue-next'
 import { useScrollReveal } from '@/composables/useScrollReveal'
@@ -25,22 +26,6 @@ const starterCategories = [
   'Ideas',
   'Personal',
 ]
-
-interface VaultCardItem {
-  id: string
-  title: string
-  source: string
-  meta: string
-  image: string
-  tiltClass: string
-}
-
-interface VaultCollection {
-  id: string
-  name: string
-  count: string
-  cards: VaultCardItem[]
-}
 
 const vaultCollections: VaultCollection[] = [
   {
