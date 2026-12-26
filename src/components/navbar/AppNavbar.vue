@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { animate, stagger } from 'framer-motion/dom'
-import { Banknote, FolderKanban, Layers, Menu, Scan, Search, X } from 'lucide-vue-next'
+import { Banknote, Download, FolderKanban, Layers, Menu, Scan, Search, X } from 'lucide-vue-next'
 import BrandLogo from './BrandLogo.vue'
 import NavbarAuthActions from './NavbarAuthActions.vue'
 import NavbarLinks, { type NavLinkItem } from './NavbarLinks.vue'
@@ -12,6 +13,7 @@ const defaultLinks: NavLinkItem[] = [
   { label: 'Collections', href: '#collections', icon: FolderKanban },
   { label: 'Pricing', href: '#pricing', icon: Banknote },
   { label: 'Offline Sync', href: '#offline', icon: Layers },
+  { label: 'Download', href: '/download', icon: Download },
 ]
 
 const props = withDefaults(
@@ -35,6 +37,7 @@ const emit = defineEmits<{
   (e: 'navigate', href: string): void
 }>()
 
+const router = useRouter()
 const navLinks = props.links ?? defaultLinks
 const internalActiveHref = ref(props.initialActiveHref)
 const resolvedActiveHref = computed(() => props.activeHref ?? internalActiveHref.value)
@@ -121,6 +124,10 @@ onBeforeUnmount(() => {
 function handleNavigate(href: string) {
   internalActiveHref.value = href
   isMobileMenuOpen.value = false
+  if (href.startsWith('/')) {
+    router.push(href)
+    return
+  }
   emit('navigate', href)
 }
 
@@ -141,15 +148,15 @@ function handleSignUp() {
     class="sticky top-0 z-50 w-full border-b border-slate-200/75 bg-white/80 opacity-0 backdrop-blur-xl supports-[backdrop-filter]:bg-white/70"
   >
     <div
-      class="mx-auto grid h-18 max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-4 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+      class="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
     >
       <!-- Top-Left: Main Logo + Stylish WhatWasIT? Wordmark -->
-      <div data-nav-slot class="flex items-center justify-start opacity-0">
+      <div data-nav-slot class="flex shrink-0 items-center justify-start opacity-0">
         <BrandLogo />
       </div>
 
       <!-- Center: Primary Navigation Links (Desktop) -->
-      <div data-nav-slot class="hidden items-center justify-center opacity-0 lg:flex">
+      <div data-nav-slot class="hidden items-center justify-center opacity-0 xl:flex">
         <NavbarLinks
           :links="navLinks"
           :active-href="resolvedActiveHref"
@@ -159,14 +166,14 @@ function handleSignUp() {
       </div>
 
       <!-- Top-Right: Sign In / Sign Up (Desktop) + Mobile Menu Toggle -->
-      <div data-nav-slot class="flex items-center justify-end gap-2 opacity-0">
+      <div data-nav-slot class="flex shrink-0 items-center justify-end gap-2 opacity-0">
         <div class="hidden sm:block">
           <NavbarAuthActions @sign-in="handleSignIn" @sign-up="handleSignUp" />
         </div>
 
         <button
           type="button"
-          class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo/50 lg:hidden"
+          class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-indigo/50 xl:hidden"
           :aria-expanded="isMobileMenuOpen"
           aria-label="Toggle navigation menu"
           @click="isMobileMenuOpen = !isMobileMenuOpen"
@@ -177,11 +184,11 @@ function handleSignUp() {
       </div>
     </div>
 
-    <!-- Mobile Navigation Drawer -->
+    <!-- Mobile / Tablet Navigation Drawer -->
     <div
       v-if="isMobileMenuOpen"
       ref="mobileDrawerRef"
-      class="border-t border-slate-200/80 bg-white/95 px-4 pt-3 pb-5 shadow-lg backdrop-blur-xl lg:hidden"
+      class="border-t border-slate-200/80 bg-white/95 px-4 pt-3 pb-5 shadow-lg backdrop-blur-xl xl:hidden"
     >
       <NavbarLinks
         :links="navLinks"
