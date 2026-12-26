@@ -1,8 +1,9 @@
 import type { Component } from 'vue'
 import { Banknote, Bookmark, Calendar, Clock, Gauge, MapPin } from 'lucide-vue-next'
-import type { BaseSelectOption } from '@/components/ui/BaseSelect.vue'
+import type { BaseSelectOption } from '@/@types/ui'
+import type { MemoryDetailKind } from '@/@types/vault'
 
-export type MemoryDetailKind = 'price' | 'duration' | 'location' | 'schedule' | 'metric' | 'custom'
+export type { MemoryDetailKind }
 
 export const DETAIL_KIND_OPTIONS: BaseSelectOption[] = [
   { value: 'price', label: 'Price (₱)' },
