@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import type { BaseTabItem } from '@/@types/ui'
 
-export interface BaseTabItem {
-  id: string
-  label: string
-  icon?: Component
-  count?: number
-}
+export type { BaseTabItem }
 
 defineProps<{
   modelValue: string
