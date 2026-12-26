@@ -27,18 +27,28 @@ const TOKEN_STORAGE_KEY = 'whatwasit_auth_token'
 
 export const API_VERSION = 'v1'
 
-const RAW_API_BASE_URL = (
+export const API_ORIGIN = (
+  import.meta.env.VITE_API_ORIGIN || 'http://localhost'
+).replace(/\/+$/, '')
+
+const IS_FILE_PROTOCOL =
+  typeof window !== 'undefined' && window.location.protocol === 'file:'
+
+const CONFIGURED_API_BASE = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost/whatwasit-app/backend/api'
 ).replace(/\/+$/, '')
+
+// In packaged Electron builds (file://), relative paths like /whatwasit-app/backend/api
+// must be prefixed with API_ORIGIN (e.g. http://localhost) instead of resolving to file:///
+const RAW_API_BASE_URL =
+  IS_FILE_PROTOCOL && CONFIGURED_API_BASE.startsWith('/')
+    ? `${API_ORIGIN}${CONFIGURED_API_BASE}`
+    : CONFIGURED_API_BASE
 
 // Automatically version all API calls under /v1 (e.g. /api/v1/auth/register) without duplicating /v1
 export const API_BASE_URL = new RegExp(`/${API_VERSION}$`, 'i').test(RAW_API_BASE_URL)
   ? RAW_API_BASE_URL
   : `${RAW_API_BASE_URL}/${API_VERSION}`
-
-export const API_ORIGIN = (
-  import.meta.env.VITE_API_ORIGIN || 'http://localhost'
-).replace(/\/+$/, '')
 
 export const USE_BACKEND = import.meta.env.VITE_USE_BACKEND !== 'false'
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim()
