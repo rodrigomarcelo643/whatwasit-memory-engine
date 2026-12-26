@@ -109,10 +109,10 @@ defineExpose({ focus })
       </div>
 
       <!-- Input + Floating Label -->
-      <div class="relative flex-1">
+      <div class="relative min-w-0 flex-1">
         <label
           :for="id"
-          class="pointer-events-none absolute left-0 origin-left font-medium transition-all duration-200 ease-out"
+          class="pointer-events-none absolute left-0 max-w-full origin-left truncate whitespace-nowrap font-medium transition-all duration-200 ease-out"
           :class="[
             isFloating
               ? '-top-4 text-xs font-semibold'
