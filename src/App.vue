@@ -8,7 +8,7 @@ import VaultOpeningLoader from '@/components/VaultOpeningLoader.vue'
 import GlobalToastContainer from '@/components/ui/GlobalToastContainer.vue'
 import { useVaultStore } from '@/composables/useVaultStore'
 
-const COMMERCIAL_SEEN_KEY = 'whatwasit_commercial_seen_v5'
+const COMMERCIAL_SEEN_KEY = 'whatwasit_commercial_seen_v1'
 
 function shouldShowFirstVisitCommercial(): boolean {
   try {
