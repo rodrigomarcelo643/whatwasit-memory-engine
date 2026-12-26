@@ -1,10 +1,11 @@
 import { computed, ref } from 'vue'
-import type { Component } from 'vue'
 import type { Router } from 'vue-router'
 import {
   BellRing,
   BookOpen,
   Calendar,
+  Clapperboard,
+  Cloud,
   Compass,
   CreditCard,
   Download,
@@ -21,71 +22,57 @@ import {
   Pencil,
   Scan,
   Search,
+  Share2,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
   Vault,
   Wifi,
 } from 'lucide-vue-next'
+import type { ResolvedTourStep, TourStep } from '@/@types/ui'
 
-export interface TourStep {
-  id: string
-  route: string
-  target: string
-  mobileTarget?: string
-  badge: string
-  title: string
-  mobileTitle?: string
-  description: string
-  mobileDescription?: string
-  tip: string
-  mobileTip?: string
-  icon: Component
-  mobileOnly?: boolean
-}
-
-export interface ResolvedTourStep {
-  id: string
-  route: string
-  target: string
-  badge: string
-  title: string
-  description: string
-  tip: string
-  icon: Component
-}
+export type { ResolvedTourStep, TourStep }
 
 // Arranged in exact top-to-bottom Sidebar order, explaining every feature's CRUD, filters, and controls
 export const ALL_TOUR_STEPS: TourStep[] = [
-  // ==================== 0. MOBILE MENU (MOBILE/TABLET ONLY) ====================
+  // ==================== 0. MOBILE BOTTOM NAV & ALL APPS HUB (MOBILE/TABLET ONLY) ====================
   {
-    id: 'mobile-menu',
+    id: 'mobile-bottom-nav',
     route: '/dashboard',
-    target: '[data-tour="mobile-menu-btn"]',
-    badge: 'Mobile · Navigation',
-    title: 'Open Your Vault Drawer',
+    target: '[data-tour="mobile-bottom-nav"]',
+    badge: 'Mobile · Bottom Navigation',
+    title: 'Native Mobile App Navigation',
     description:
-      'Tap the menu button anytime to slide open your Workspace links, expandable Vault Spaces, Sync status, and Account menu.',
-    tip: 'We’ll open the drawer automatically whenever a guide step points inside it.',
+      'Switch instantly between Memory Feed, Recall Search, Local Vault, and your Profile right from the curved bottom navigation bar.',
+    tip: 'Your core features are always one thumb-tap away at the bottom of the screen.',
     icon: Menu,
     mobileOnly: true,
   },
+  {
+    id: 'mobile-all-apps',
+    route: '/dashboard',
+    target: '[data-tour="mobile-hub-btn"]',
+    badge: 'Mobile · All Apps Hub',
+    title: 'All Apps, Quick Capture & Vault AI',
+    description:
+      'Tap the elevated center + button anytime to open Quick Capture, WhatWasIT? AI (full-page), Memory Library, Vault Board, Memory Book, Collections, Connections, My Computer, and your Vault Spaces.',
+    tip: 'You can also toggle Cloud Sync or create a new Vault Space right inside the All Apps launcher.',
+    icon: Scan,
+    mobileOnly: true,
+  },
 
-  // ==================== 1. QUICK CAPTURE (CREATE) ====================
+  // ==================== 1. QUICK CAPTURE (CREATE — DESKTOP SIDEBAR) ====================
   {
     id: 'quick-capture',
     route: '/dashboard',
     target: '[data-tour="quick-capture"]',
-    mobileTarget: '[data-tour="mobile-quick-capture"]',
     badge: 'Capture · Create',
     title: 'Quick Capture Anything',
     description:
       'Create new memories from gallery photos, camera snaps, clipboard screenshots (Ctrl+V), website links, or voice notes. Choose a Vault Space and a flexible Detail Type (₱ Price, Hours/Duration, Location, Schedule, or Metric).',
-    mobileDescription:
-      'Tap Quick Capture right here to snap a photo with your camera, pick from your gallery, save a link, or record a voice note with flexible details like ₱ Price or OJT hours.',
-    tip: 'Detail Type auto-adapts to your chosen Space (e.g., OJT Tracker → Hours, Shopping → ₱ Price).',
-    mobileTip: 'Tap "Take Photo" or "Choose from Gallery" inside Quick Capture for instant OCR.',
+    tip: 'Detail Type auto-adapts to your chosen Space (e.g., Shopping → ₱ Price).',
     icon: Scan,
+    desktopOnly: true,
   },
 
   // ==================== 1B. GLOBAL QUICK SEARCH ====================
@@ -104,61 +91,109 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     icon: Search,
   },
 
-  // ==================== 2. MEMORY LIBRARY (BROWSE, FILTER, CRUD) ====================
+  // ==================== 2. MEMORY FEED (DEFAULT LANDING, SWIPE REELS & PRIVATE SHARING) ====================
+  {
+    id: 'nav-feed',
+    route: '/dashboard',
+    target: '[data-tour="nav-feed"]',
+    badge: 'Section 1 · Memory Feed',
+    title: 'Your Vertical Memory Feed',
+    description:
+      'Memory Feed is your default home view — scroll or swipe vertically through all your saved screenshots, photos, and notes with smooth reel transitions.',
+    tip: 'Use mouse wheel, ↑ / ↓ arrow keys, or swipe on mobile to glide through memories.',
+    icon: Clapperboard,
+    desktopOnly: true,
+  },
+  {
+    id: 'feed-tabs',
+    route: '/dashboard',
+    target: '[data-tour="feed-tabs"]',
+    badge: 'Feed · Private Sharing',
+    title: 'My Vault, Shared with Me & Shared by You',
+    description:
+      'Switch between your own memories, memories other WhatWasIT? users shared privately with you, and memories you shared to specific people.',
+    tip: 'Only Cloud Synced memories can be shared privately — no public links.',
+    icon: Share2,
+  },
+  {
+    id: 'feed-filters',
+    route: '/dashboard',
+    target: '[data-tour="feed-filters"]',
+    badge: 'Feed · Local vs Cloud',
+    title: 'Filter Local Only & Cloud Synced',
+    description:
+      'Instantly see which memories are stored strictly on your device (Local) vs backed up in Cloud Sync (Cloud), and filter by Space or open the More filter modal.',
+    tip: 'Every memory card shows its live Local Only or Cloud Synced status badge.',
+    icon: Cloud,
+  },
+  {
+    id: 'feed-stage',
+    route: '/dashboard',
+    target: '[data-tour="feed-stage"]',
+    badge: 'Feed · Quick Actions',
+    title: 'Share, Edit, Capture & Inspect',
+    description:
+      'Tap Share to send a Cloud Synced memory privately to a specific user, Edit to update details, or Capture to add a new save — with full details and Up Next on the right.',
+    tip: 'On mobile, swipe up/down directly on the feed card for smooth spring-snap transitions.',
+    icon: Clapperboard,
+  },
+
+  // ==================== 2B. MEMORY LIBRARY (BROWSE, FILTER, CRUD) ====================
   {
     id: 'nav-library',
-    route: '/dashboard',
+    route: '/dashboard/library',
     target: '[data-tour="nav-library"]',
-    badge: 'Section 1 · Memory Library',
-    title: 'Your Home Memory Vault',
+    badge: 'Section 2 · Memory Library',
+    title: 'Grid & Slides Library',
     description:
-      'Memory Library holds every saved capture sorted newest-first, with a live total badge. Let’s explore its views, filters, and CRUD controls.',
+      'Memory Library holds every saved capture sorted newest-first in Grid, Slides, or Vault Board view — with live Local Only / Cloud Synced pills and Share controls.',
     tip: 'You can also press Ctrl+K anytime to filter from the top Command Search bar.',
     mobileTip: 'Tap the top search bar anytime to quickly filter your saved memories.',
     icon: LayoutGrid,
+    desktopOnly: true,
   },
   {
     id: 'library-views',
-    route: '/dashboard',
+    route: '/dashboard/library',
     target: '[data-tour="library-views"]',
     badge: 'Library · View Modes',
-    title: 'Scattered, Slides, Grid & Board',
+    title: 'Grid, Slides, Feed & Board',
     description:
-      'Switch between the Scattered photo board, Coverflow Card Slides, Paginated Grid, or jump straight into the full-screen Vault Board.',
+      'Switch between Paginated Grid, Coverflow Card Slides, vertical Memory Feed, or jump straight into the full-screen Vault Board.',
     tip: 'Your newest capture is automatically highlighted with a "Newest" badge.',
     icon: SlidersHorizontal,
   },
   {
     id: 'library-filters',
-    route: '/dashboard',
+    route: '/dashboard/library',
     target: '[data-tour="library-filters"]',
     badge: 'Library · Filtering',
     title: 'Filter by Timeframe & Space',
     description:
-      'Narrow your Vault by Timeframe (Any Time, Today, Last 7 Days, Last 30 Days) and by Vault Space (Shopping, OJT Tracker, Food, Fitness, or custom spaces).',
+      'Narrow your Vault by Timeframe (Any Time, Today, Last 7 Days, Last 30 Days) and by Vault Space (Shopping, Food, Fitness, or custom spaces).',
     tip: 'Timeframe defaults to "Any Time" while keeping newest captures highlighted first.',
     icon: Calendar,
   },
   {
     id: 'memory-card',
-    route: '/dashboard',
+    route: '/dashboard/library',
     target: '[data-tour="memory-card"]',
     badge: 'Library · Read & Inspect',
     title: 'Visual Memory Cards',
     description:
-      'Click any card to inspect its full image, OCR text, tags, location, and dynamic detail badge (₱ price, 8 hrs, 5.2 km, etc.).',
+      'Click any card to inspect its full image, OCR text, tags, location, sync badge, and dynamic detail pill (₱ price, duration, location, etc.).',
     tip: 'Pagination at the bottom keeps large vaults fast and easy to browse.',
     icon: Compass,
   },
   {
     id: 'library-crud',
-    route: '/dashboard',
+    route: '/dashboard/library',
     target: '[data-tour="library-crud"]',
     badge: 'Library · Update & Delete',
-    title: 'Edit & Delete Memories (CRUD)',
+    title: 'Share, Edit & Delete Memories',
     description:
-      'Use the Pencil button to edit title, Vault Space, Detail Type/value, notes, tags, or replace/remove the photo. Use the Trash button to safely delete with confirmation.',
-    tip: 'Editing or deleting a memory syncs live across Vault Board, Collections, and Connections.',
+      'Use Share to send Cloud Synced items to specific users, Pencil to edit title/space/notes/photo, and Trash to safely delete with confirmation.',
+    tip: 'Changes sync live across Memory Feed, Vault Board, Collections, and Connections.',
     icon: Pencil,
   },
 
@@ -173,6 +208,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Vault Board displays all your Vault Spaces side-by-side (and stacks cleanly on mobile/tablet) so you can organize captures visually.',
     tip: 'Even empty Spaces appear as drop lanes so you can organize into them right away.',
     icon: Vault,
+    desktopOnly: true,
   },
   {
     id: 'board-filters',
@@ -197,7 +233,8 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     mobileDescription:
       'Your Vault Spaces stack cleanly for scrolling on mobile. Tap any memory card to inspect it and use the one-tap "Move to Space" pills to recategorize it instantly.',
     tip: 'Curved arrows visually connect cards within and across your Spaces.',
-    mobileTip: 'Edit and Delete icons stay visible on every card for easy one-handed touch control.',
+    mobileTip:
+      'Edit and Delete icons stay visible on every card for easy one-handed touch control.',
     icon: Vault,
   },
 
@@ -212,6 +249,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Turn any Vault Space (like OJT Tracker, Food, or Shopping) into its own personal photo portfolio & event compilation book.',
     tip: 'You can also click "Compile Book" directly from Memory Library or any Vault Board lane.',
     icon: BookOpen,
+    desktopOnly: true,
   },
   {
     id: 'book-controls',
@@ -259,6 +297,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Recall Search lets you find captures using imperfect descriptions — not just exact titles.',
     tip: 'It searches titles, personal notes, OCR text, tags, spaces, and locations together.',
     icon: Search,
+    desktopOnly: true,
   },
   {
     id: 'recall-search-box',
@@ -294,6 +333,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Collections group memories from different Spaces into curated boards (like Weekend Plans or Things I Want to Buy) without moving their primary Space.',
     tip: 'One memory can be linked to multiple Collections at the same time.',
     icon: FolderKanban,
+    desktopOnly: true,
   },
   {
     id: 'collections-tabs',
@@ -329,6 +369,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Connections spots scattered captures that share tags or topics and ties them together into visual research threads.',
     tip: 'Great for comparing prices, desk gear, trip stops, or study guides side-by-side.',
     icon: Network,
+    desktopOnly: true,
   },
   {
     id: 'connections-create',
@@ -353,26 +394,27 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     icon: Network,
   },
 
-  // ==================== 6B. DEVICE FILES (LOCAL FILE ORGANIZER & MONITOR) ====================
+  // ==================== 6B. LOCAL VAULT (CUSTOM FILE ORGANIZER & MONITOR) ====================
   {
     id: 'nav-local-files',
     route: '/dashboard/local-files',
     target: '[data-tour="nav-local-files"]',
-    badge: 'Section 6 · Device Files',
-    title: 'Auto-Organize Device Downloads',
+    badge: 'Section 6 · Local Vault',
+    title: 'Organize Device Files Your Way',
     description:
-      'Connect your computer or Electron Desktop App to automatically sort downloaded PDFs, PNGs, JPGs, videos, and archives into dated category folders.',
-    tip: 'Use the Desktop App for 1-click root Downloads monitoring, or pick any subfolder in Chrome/Edge.',
+      'Connect your Downloads or device folder to sort PDFs, PNGs, JPGs, and docs by custom name keyword rules, A–Z folders, file type, or date — and rename or move files directly on disk.',
+    tip: 'Click "Customize Rules" to set your own root folder name, keyword rules, and filename style.',
     icon: FolderSync,
+    desktopOnly: true,
   },
   {
     id: 'local-files-connect',
     route: '/dashboard/local-files',
     target: '[data-tour="local-files-connect"]',
-    badge: 'Device Files · Live Connection',
+    badge: 'Local Vault · Live Connection',
     title: 'Connect Folder & Toggle Auto-Organize',
     description:
-      'Link your Downloads folder, turn on the Auto-Organize switch for real-time sorting, or click "Organize Now" to sort loose files into YYYY-MM / Category / YYYY-MM-DD_001_file folders.',
+      'Link your Downloads folder, turn on Auto-Organize for real-time sorting, or click "Organize Now" to sort loose files using your chosen rules.',
     tip: 'Incomplete browser downloads (.crdownload / .part) are automatically skipped until finished.',
     icon: FolderSync,
   },
@@ -380,22 +422,33 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     id: 'local-files-categories',
     route: '/dashboard/local-files',
     target: '[data-tour="local-files-categories"]',
-    badge: 'Device Files · Smart Categories',
-    title: 'Filter by File Category',
+    badge: 'Local Vault · Dynamic Folders',
+    title: 'Filter by Custom or Auto Folders',
     description:
-      'Click any category card (PDFs & Documents, Images & Screenshots, Videos & Audio, Archives & Installers, Other Files) to filter your organized device files instantly.',
-    tip: 'Click an active category card again to show all file types.',
+      'Click any folder card (your custom keyword folders, A–Z folders, or file categories) to filter your organized device files instantly.',
+    tip: 'Click an active folder card again to show all organized files.',
     icon: FolderKanban,
   },
   {
     id: 'local-files-list',
     route: '/dashboard/local-files',
     target: '[data-tour="local-files-list"]',
-    badge: 'Device Files · Monitor & Vault Link',
-    title: 'Track Sequential Files & Add to Vault',
+    badge: 'Local Vault · Custom Edit & Vault Link',
+    title: 'Rename, Move & Add to Vault',
     description:
-      'Search by filename or filter by YYYY-MM date, watch live auto-sorted activity on the right, and click "Add to Vault" on any file to save it into your Memory Vault.',
-    tip: 'In the Electron Desktop App, click the external icon to open any organized file directly on your PC.',
+      'Search by filename, choose how many files to display (30–200 or All), click Edit to rename or move any file to a custom folder on disk, or click "Add to Vault".',
+    tip: 'In the Desktop App, click the external icon to open any organized file directly on your PC.',
+    icon: HardDrive,
+  },
+  {
+    id: 'nav-my-computer',
+    route: '/dashboard/my-computer',
+    target: '[data-tour="nav-my-computer"]',
+    badge: 'Section 7 · My Computer',
+    title: 'Strictly-Local Visual File Explorer',
+    description:
+      'Browse, preview, and navigate your laptop folders right inside WhatWasIT? without opening your OS File Manager — 100% local and never uploaded.',
+    tip: 'Pin favorite folders, select multiple items, and preview images, PDFs, and code instantly.',
     icon: HardDrive,
   },
 
@@ -410,6 +463,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Resurfacing gently reminds you of older saves, price watches, and unfinished collections so great finds never get buried.',
     tip: 'The sidebar badge tracks your active prompts in real time.',
     icon: BellRing,
+    desktopOnly: true,
   },
   {
     id: 'resurfacing-schedule',
@@ -434,7 +488,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     icon: BellRing,
   },
 
-  // ==================== 8. VAULT SPACES & OFFLINE SYNC ====================
+  // ==================== 8. VAULT SPACES & OFFLINE SYNC (DESKTOP SIDEBAR) ====================
   {
     id: 'vault-spaces',
     route: '/dashboard',
@@ -442,9 +496,10 @@ export const ALL_TOUR_STEPS: TourStep[] = [
     badge: 'Sidebar · Expandable Spaces',
     title: 'Quick Space Filtering & Create',
     description:
-      'Click any Space (Shopping, OJT Tracker, Food, Fitness…) to filter immediately, expand "More spaces", or click + to create a brand-new custom Space.',
+      'Click any Space (Shopping, Food, Fitness…) to filter immediately, expand "More spaces", or click + to create a brand-new custom Space.',
     tip: 'Spaces are completely expandable to fit your workflow.',
     icon: Hash,
+    desktopOnly: true,
   },
   {
     id: 'sidebar-plan',
@@ -456,6 +511,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'See your current plan (Free 250 MB cloud sync, Vault Plus 5 GB, or Vault Max 20 GB) and live cloud usage bar at a glance. Click Upgrade anytime to expand storage.',
     tip: 'Local offline storage on your own device is always unlimited and free.',
     icon: CreditCard,
+    desktopOnly: true,
   },
   {
     id: 'sync-status',
@@ -467,6 +523,7 @@ export const ALL_TOUR_STEPS: TourStep[] = [
       'Switch between Local + Cloud Synced and pure Offline mode right here. Click your profile row below to open Settings or Log Out safely.',
     tip: 'Everything works fast locally even when you have zero internet connection.',
     icon: Wifi,
+    desktopOnly: true,
   },
 
   // ==================== 9. SETTINGS (ALL 4 TABS EXPLAINED LIVE) ====================
@@ -540,7 +597,7 @@ function isMobileViewport(): boolean {
 function buildStepsForViewport(steps: TourStep[]): ResolvedTourStep[] {
   const mobile = isMobileViewport()
   return steps
-    .filter((s) => (mobile ? true : !s.mobileOnly))
+    .filter((s) => (mobile ? !s.desktopOnly : !s.mobileOnly))
     .map((s) => ({
       id: s.id,
       route: s.route,
@@ -578,7 +635,7 @@ export function useVaultTour() {
   async function startPageTour(router: Router) {
     const currentPath = router.currentRoute.value.path
     const normalizedPath = currentPath.startsWith('/dashboard/space/')
-      ? '/dashboard'
+      ? '/dashboard/library'
       : currentPath.startsWith('/dashboard/book/')
         ? '/dashboard/book'
         : currentPath
