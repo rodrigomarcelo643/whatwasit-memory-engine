@@ -10,7 +10,6 @@ import {
   FolderCheck,
   FolderOpen,
   FolderSync,
-  HardDrive,
   Image as ImageIcon,
   Pencil,
   Plus,
@@ -173,7 +172,9 @@ const selectedPageLimit = ref('30')
 const visibleFileLimit = ref(30)
 
 const activeChunkSize = computed(() =>
-  selectedPageLimit.value === 'all' ? filteredFiles.value.length : Number(selectedPageLimit.value) || 30,
+  selectedPageLimit.value === 'all'
+    ? filteredFiles.value.length
+    : Number(selectedPageLimit.value) || 30,
 )
 
 const visibleFiles = computed(() => {
@@ -187,7 +188,9 @@ const remainingFilesCount = computed(() =>
 
 watch([selectedCategory, selectedMonth, searchQuery, selectedPageLimit], () => {
   visibleFileLimit.value =
-    selectedPageLimit.value === 'all' ? filteredFiles.value.length : Number(selectedPageLimit.value) || 30
+    selectedPageLimit.value === 'all'
+      ? filteredFiles.value.length
+      : Number(selectedPageLimit.value) || 30
 })
 
 function loadMoreFiles() {
@@ -235,20 +238,19 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
           <FolderSync class="h-4.5 w-4.5" />
           <span class="text-xs font-extrabold tracking-wide uppercase">Local Vault Storage</span>
         </div>
-        <h1 class="font-display mt-1 text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
+        <h1
+          class="font-display mt-1 text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl"
+        >
           Local Vault
         </h1>
         <p class="mt-0.5 text-xs text-slate-500">
-          Organize your device files by custom name rules, A–Z folders, file type, or date — and rename or move files anytime.
+          Organize your device files by custom name rules, A–Z folders, file type, or date — and
+          rename or move files anytime.
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <BaseButton
-          variant="secondary"
-          size="sm"
-          @click="isRulesPanelOpen = !isRulesPanelOpen"
-        >
+        <BaseButton variant="secondary" size="sm" @click="isRulesPanelOpen = !isRulesPanelOpen">
           <SlidersHorizontal class="h-3.5 w-3.5 text-brand-indigo" />
           <span>{{ isRulesPanelOpen ? 'Hide Rules' : 'Customize Rules' }}</span>
         </BaseButton>
@@ -288,7 +290,8 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
             Custom Organization Rules
           </h2>
           <p class="mt-0.5 text-xs text-slate-500">
-            Choose how files are grouped, customize your root folder name, and add keyword-to-folder rules.
+            Choose how files are grouped, customize your root folder name, and add keyword-to-folder
+            rules.
           </p>
         </div>
         <button
@@ -346,19 +349,26 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
           </div>
         </div>
 
-        <div class="flex flex-col justify-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
+        <div
+          class="flex flex-col justify-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4"
+        >
           <label class="flex cursor-pointer items-center justify-between gap-3">
             <div>
-              <span class="block text-xs font-bold text-slate-800">Add Date Prefix to Filenames</span>
+              <span class="block text-xs font-bold text-slate-800"
+                >Add Date Prefix to Filenames</span
+              >
               <span class="block text-[11px] text-slate-500">
-                Off = keeps original filename. On = prepends <code class="font-mono">YYYY-MM-DD_001_</code>.
+                Off = keeps original filename. On = prepends
+                <code class="font-mono">YYYY-MM-DD_001_</code>.
               </span>
             </div>
             <input
               type="checkbox"
               :checked="organizerPrefs.addDatePrefix"
               class="h-4 w-4 accent-brand-indigo"
-              @change="updateOrganizerPrefs({ addDatePrefix: ($event.target as HTMLInputElement).checked })"
+              @change="
+                updateOrganizerPrefs({ addDatePrefix: ($event.target as HTMLInputElement).checked })
+              "
             />
           </label>
 
@@ -369,14 +379,19 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
             <div>
               <span class="block text-xs font-bold text-slate-800">Group Unmatched Files A–Z</span>
               <span class="block text-[11px] text-slate-500">
-                Put files that don't match a keyword rule into A–Z folders (otherwise uses file type).
+                Put files that don't match a keyword rule into A–Z folders (otherwise uses file
+                type).
               </span>
             </div>
             <input
               type="checkbox"
               :checked="organizerPrefs.groupByFirstLetter"
               class="h-4 w-4 accent-brand-indigo"
-              @change="updateOrganizerPrefs({ groupByFirstLetter: ($event.target as HTMLInputElement).checked })"
+              @change="
+                updateOrganizerPrefs({
+                  groupByFirstLetter: ($event.target as HTMLInputElement).checked,
+                })
+              "
             />
           </label>
         </div>
@@ -438,12 +453,16 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
       class="rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700"
     >
       <p class="font-bold text-brand-deep">
-        Tip for Chrome / Edge users: Why browsers block the root <code class="rounded bg-white px-1 py-0.5 text-[11px]">Downloads</code> folder
+        Tip for Chrome / Edge users: Why browsers block the root
+        <code class="rounded bg-white px-1 py-0.5 text-[11px]">Downloads</code> folder
       </p>
       <p class="mt-1 text-[11px] text-slate-600">
-        Web browsers block direct access to the root <strong>Downloads</strong> folder (showing <em>"contains system files"</em>).
-        To organize your root <strong>Downloads</strong> folder directly with 1 click and live background watching, use the <strong>WhatWasIT? Desktop App (Electron)</strong>.
-        In the browser, pick a subfolder (e.g. <code class="rounded bg-white px-1 py-0.5 text-[10px]">Downloads/Inbox</code>) and set it as your browser's download location.
+        Web browsers block direct access to the root <strong>Downloads</strong> folder (showing
+        <em>"contains system files"</em>). To organize your root <strong>Downloads</strong> folder
+        directly with 1 click and live background watching, use the
+        <strong>WhatWasIT? Desktop App (Electron)</strong>. In the browser, pick a subfolder (e.g.
+        <code class="rounded bg-white px-1 py-0.5 text-[10px]">Downloads/Inbox</code>) and set it as
+        your browser's download location.
       </p>
     </div>
 
@@ -509,11 +528,18 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
             </div>
 
             <p v-if="isConnected" class="mt-1 text-xs text-slate-500">
-              Organized output: <code class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">{{ outputFolderLabel }}</code>
+              Organized output:
+              <code
+                class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700"
+                >{{ outputFolderLabel }}</code
+              >
               <span v-if="lastScanAt"> · Last scan {{ lastScanAt }}</span>
             </p>
             <p v-else class="mt-1 text-xs text-slate-500">
-              Structure created: <code class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">WhatWasIT-Organized / YYYY-MM / Category / YYYY-MM-DD_001_file.pdf</code>
+              Structure created:
+              <code class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700"
+                >WhatWasIT-Organized / YYYY-MM / Category / YYYY-MM-DD_001_file.pdf</code
+              >
             </p>
           </div>
         </div>
@@ -522,7 +548,9 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
         <div class="flex flex-wrap items-center gap-3">
           <template v-if="isConnected">
             <!-- Live Auto-Watch Switch -->
-            <div class="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-1.5">
+            <div
+              class="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-1.5"
+            >
               <span class="text-xs font-bold text-slate-700">Auto-Organize</span>
               <button
                 type="button"
@@ -583,7 +611,9 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
               @click="pickFolderToOrganize"
             >
               <FolderOpen class="relative h-4 w-4" />
-              <span class="relative">{{ isElectronApp ? 'Pick Custom Folder' : 'Connect Downloads / Device Folder' }}</span>
+              <span class="relative">{{
+                isElectronApp ? 'Pick Custom Folder' : 'Connect Downloads / Device Folder'
+              }}</span>
             </BaseButton>
           </template>
         </div>
@@ -635,13 +665,16 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
               Organized Device Files ({{ filteredFiles.length }})
             </h2>
             <p class="text-xs text-slate-500">
-              Total monitored size: <strong class="text-slate-700">{{ formatBytesCompact(totalSizeBytes) }}</strong>
+              Total monitored size:
+              <strong class="text-slate-700">{{ formatBytesCompact(totalSizeBytes) }}</strong>
             </p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
             <div class="relative w-full sm:w-56">
-              <Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search
+                class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              />
               <input
                 v-model="searchQuery"
                 type="text"
@@ -710,7 +743,9 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
                     {{ file.organizedName }}
                   </p>
                   <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                    <span class="rounded-md bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-slate-600">
+                    <span
+                      class="rounded-md bg-slate-100 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-slate-600"
+                    >
                       {{ file.monthFolder }}
                     </span>
                     <span>{{ file.category }}</span>
@@ -760,7 +795,10 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
               Showing {{ visibleFiles.length }} of {{ filteredFiles.length }} files
             </span>
             <BaseButton variant="secondary" size="sm" @click="loadMoreFiles">
-              Load next {{ Math.min(activeChunkSize, remainingFilesCount) }} (+{{ remainingFilesCount }} left)
+              Load next {{ Math.min(activeChunkSize, remainingFilesCount) }} (+{{
+                remainingFilesCount
+              }}
+              left)
             </BaseButton>
           </div>
         </div>
@@ -772,7 +810,9 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
           <h2 class="font-display text-sm font-extrabold text-slate-950">Live Activity</h2>
           <span
             class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold"
-            :class="autoWatchEnabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+            :class="
+              autoWatchEnabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+            "
           >
             <span
               class="h-1.5 w-1.5 rounded-full"
@@ -782,7 +822,10 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
           </span>
         </div>
 
-        <div v-if="recentActivity.length === 0" class="mt-5 rounded-2xl bg-slate-50/80 p-4 text-center">
+        <div
+          v-if="recentActivity.length === 0"
+          class="mt-5 rounded-2xl bg-slate-50/80 p-4 text-center"
+        >
           <p class="text-xs font-semibold text-slate-600">No recent auto-sorted files</p>
           <p class="mt-1 text-[11px] text-slate-400">
             Newly downloaded PDFs, PNGs, and JPGs will stream here as they are organized.
@@ -813,19 +856,22 @@ function saveOrganizedFileToVault(file: OrganizedFileEntry) {
         aria-modal="true"
         aria-label="Edit Local File"
       >
-        <div
-          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-          @click="editingFile = null"
-        />
+        <div class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs" @click="editingFile = null" />
 
-        <div class="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        <div
+          class="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+        >
           <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
             <div class="flex items-center gap-2.5">
-              <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-brand-deep">
+              <span
+                class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-brand-deep"
+              >
                 <Pencil class="h-4 w-4" />
               </span>
               <div>
-                <h2 class="font-display text-base font-extrabold text-slate-950">Edit Local File</h2>
+                <h2 class="font-display text-base font-extrabold text-slate-950">
+                  Edit Local File
+                </h2>
                 <p class="text-xs text-slate-500">Rename or move this file to any custom folder.</p>
               </div>
             </div>
