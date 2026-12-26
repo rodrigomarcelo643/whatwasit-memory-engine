@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import {
   AlarmClock,
   ArrowRight,
+  Bell,
+  BellOff,
   BellRing,
   CalendarClock,
   Check,
@@ -19,9 +21,16 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseSelect, { type BaseSelectOption } from '@/components/ui/BaseSelect.vue'
 import BaseTabs, { type BaseTabItem } from '@/components/ui/BaseTabs.vue'
 import { type DemoReminder, useVaultStore } from '@/composables/useVaultStore'
+import { useDeviceNotifications } from '@/composables/useDeviceNotifications'
 import { getDetailBadgeIcon } from '@/utils/memoryDetails'
 
 const router = useRouter()
+const {
+  isSupported: isDeviceNotifySupported,
+  notificationsEnabled,
+  toggleDeviceNotifications,
+  sendTestNotification,
+} = useDeviceNotifications()
 const {
   memories,
   reminders,
@@ -100,14 +109,43 @@ function getKindLabel(kind: DemoReminder['kind']) {
         </div>
       </div>
 
-      <div data-tour="resurfacing-schedule" class="w-full sm:w-44">
-        <BaseSelect
-          id="resurfacing-cadence"
-          v-model="resurfacingFrequency"
-          label="Schedule"
-          :icon="CalendarClock"
-          :options="cadenceOptions"
-        />
+      <div class="flex flex-wrap items-end gap-2.5">
+        <div v-if="isDeviceNotifySupported" class="flex items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3 text-xs font-bold transition-all"
+            :class="
+              notificationsEnabled
+                ? 'border-emerald-200 bg-emerald-50/80 text-emerald-700 hover:bg-emerald-100/70'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-brand-indigo/40 hover:text-brand-deep'
+            "
+            @click="toggleDeviceNotifications"
+          >
+            <Bell v-if="notificationsEnabled" class="h-3.5 w-3.5 text-emerald-600" />
+            <BellOff v-else class="h-3.5 w-3.5 text-slate-400" />
+            <span>{{ notificationsEnabled ? 'Device Alerts ON' : 'Enable Device Alerts' }}</span>
+          </button>
+
+          <BaseButton
+            v-if="notificationsEnabled"
+            variant="secondary"
+            size="sm"
+            class="h-10"
+            @click="sendTestNotification"
+          >
+            Test
+          </BaseButton>
+        </div>
+
+        <div data-tour="resurfacing-schedule" class="w-full sm:w-44">
+          <BaseSelect
+            id="resurfacing-cadence"
+            v-model="resurfacingFrequency"
+            label="Schedule"
+            :icon="CalendarClock"
+            :options="cadenceOptions"
+          />
+        </div>
       </div>
     </div>
 
