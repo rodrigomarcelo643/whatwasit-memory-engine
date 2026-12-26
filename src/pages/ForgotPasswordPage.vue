@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { RecoveryStep } from '@/@types/landing'
 import { useRouter } from 'vue-router'
 import { animate } from 'framer-motion/dom'
 import {
@@ -66,8 +67,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (skeletonTimer) clearTimeout(skeletonTimer)
 })
-
-type RecoveryStep = 1 | 2 | 3 | 4
 
 const currentStep = ref<RecoveryStep>(1)
 const stepContainerRef = ref<HTMLElement | null>(null)
@@ -291,26 +290,28 @@ onBeforeUnmount(() => {
       class="pointer-events-none fixed -top-32 right-0 -z-0 h-96 w-96 rounded-full bg-gradient-to-br from-brand-blue/14 via-brand-indigo/12 to-brand-purple/16 blur-3xl"
     />
 
-    <!-- Balanced 3-Column Header -->
-    <header class="sticky top-0 z-30 border-b border-slate-200/75 bg-white/80 backdrop-blur-xl supports-[backdrop-filter]:bg-white/70">
-      <div class="mx-auto grid h-18 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6">
-        <div class="flex items-center justify-start">
-          <BaseButton variant="ghost" size="sm" @click="router.push('/')">
+    <!-- Responsive Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-xl supports-[backdrop-filter]:bg-white/75">
+      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:h-18 sm:px-6">
+        <div class="flex shrink-0 items-center justify-start">
+          <BaseButton variant="ghost" size="sm" class="shrink-0 whitespace-nowrap !px-2 sm:!px-3" @click="router.push('/')">
             <ArrowLeft class="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
             <span class="hidden sm:inline">Back to Home</span>
           </BaseButton>
         </div>
 
-        <div class="flex items-center justify-center">
-          <BrandLogo href="/" :show-tagline="false" />
+        <div class="flex min-w-0 items-center justify-center">
+          <div class="origin-center scale-90 sm:scale-100">
+            <BrandLogo href="/" :show-tagline="false" />
+          </div>
         </div>
 
-        <div class="flex items-center justify-end gap-3">
+        <div class="flex shrink-0 items-center justify-end gap-2.5">
           <span class="hidden text-xs font-medium text-slate-500 md:inline">
             Remembered it?
           </span>
-          <BaseButton variant="secondary" size="sm" @click="isSignInOpen = true">
-            <UserRound class="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-brand-indigo" />
+          <BaseButton variant="secondary" size="sm" class="shrink-0 whitespace-nowrap" @click="isSignInOpen = true">
+            <UserRound class="h-3.5 w-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-brand-indigo" />
             <span>Sign In</span>
           </BaseButton>
         </div>
@@ -318,19 +319,19 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- Main Wide Borderless Recovery Flow -->
-    <main class="relative z-10 mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
+    <main class="relative z-10 mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-14">
       <!-- Stepper (Steps 1-3 — completed steps are clickable to go back) -->
-      <div v-if="currentStep < 4" class="mb-8 flex items-center gap-2 sm:gap-3">
+      <div v-if="currentStep < 4" class="mb-6 flex items-center gap-2 sm:mb-8 sm:gap-3">
         <template v-for="(step, idx) in stepLabels" :key="step.num">
           <button
             type="button"
             :disabled="currentStep <= step.num"
-            class="flex items-center gap-2 text-left transition-opacity"
+            class="flex shrink-0 items-center gap-1.5 text-left transition-opacity sm:gap-2"
             :class="currentStep > step.num ? 'cursor-pointer hover:opacity-80' : 'cursor-default'"
             @click="currentStep > step.num && (currentStep = step.num as RecoveryStep)"
           >
             <span
-              class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all"
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all"
               :class="
                 currentStep > step.num
                   ? 'bg-emerald-500 text-white'
@@ -343,8 +344,11 @@ onBeforeUnmount(() => {
               <span v-else>{{ step.num }}</span>
             </span>
             <span
-              class="text-xs font-semibold"
-              :class="currentStep >= step.num ? 'text-slate-900' : 'text-slate-400'"
+              class="whitespace-nowrap text-xs font-semibold"
+              :class="[
+                currentStep >= step.num ? 'text-slate-900' : 'text-slate-400',
+                currentStep === step.num ? 'inline' : 'hidden sm:inline',
+              ]"
             >
               {{ step.label }}
             </span>
@@ -352,7 +356,7 @@ onBeforeUnmount(() => {
 
           <span
             v-if="idx < stepLabels.length - 1"
-            class="h-[2px] flex-1 rounded-full"
+            class="h-[2px] min-w-[14px] flex-1 rounded-full"
             :class="currentStep > step.num ? 'bg-brand-indigo/60' : 'bg-slate-200'"
           />
         </template>
