@@ -1,38 +1,24 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import {
-  ArrowRight,
-  Check,
-  Cloud,
-  HardDrive,
-  Info,
-  ShieldCheck,
-  Zap,
-} from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import type { PricingPlan } from '@/@types/landing'
+import { ArrowRight, Check, Cloud, HardDrive, Info, ShieldCheck, Zap } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { useScrollReveal } from '@/composables/useScrollReveal'
 
-const emit = defineEmits<{
-  (e: 'sign-up'): void
-}>()
+const router = useRouter()
+
+function goToPlanCheckout(planId: string) {
+  router.push({
+    path: '/checkout',
+    query: { plan: planId, billing: billingCycle.value },
+  })
+}
 
 const sectionRef = ref<HTMLElement | null>(null)
 useScrollReveal(sectionRef, { staggerStep: 0.08 })
 
 const billingCycle = ref<'monthly' | 'yearly'>('monthly')
-
-interface PricingPlan {
-  id: string
-  name: string
-  tagline: string
-  monthlyPrice: string
-  yearlyPrice: string
-  yearlyNote?: string
-  storageBadge: string
-  popular?: boolean
-  ctaLabel: string
-  features: string[]
-}
 
 const plans: PricingPlan[] = [
   {
@@ -105,20 +91,27 @@ const plans: PricingPlan[] = [
     <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <!-- Centered Header + Monthly/Yearly Toggle -->
       <div data-reveal class="mx-auto max-w-2xl text-center">
-        <p class="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] text-brand-indigo uppercase">
+        <p
+          class="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] text-brand-indigo uppercase"
+        >
           <Cloud class="h-3.5 w-3.5" />
           <span>Simple Cloud Storage Pricing</span>
         </p>
-        <h2 class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+        <h2
+          class="font-display mt-3 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl"
+        >
           Free offline forever.
           <span class="brand-gradient-text">Expand cloud from ₱129/mo.</span>
         </h2>
         <p class="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-          Your device storage is always free and unlimited. Only upgrade if your synced cloud backup exceeds the free 250 MB limit.
+          Your device storage is always free and unlimited. Only upgrade if your synced cloud backup
+          exceeds the free 250 MB limit.
         </p>
 
         <!-- Billing Cycle Switch -->
-        <div class="mt-6 inline-flex items-center rounded-2xl border border-slate-200/90 bg-slate-50 p-1">
+        <div
+          class="mt-6 inline-flex items-center rounded-2xl border border-slate-200/90 bg-slate-50 p-1"
+        >
           <button
             type="button"
             class="cursor-pointer rounded-xl px-4 py-1.5 text-xs font-bold transition-all"
@@ -142,7 +135,9 @@ const plans: PricingPlan[] = [
             @click="billingCycle = 'yearly'"
           >
             <span>Yearly</span>
-            <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+            <span
+              class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700"
+            >
               Save 17%
             </span>
           </button>
@@ -191,9 +186,7 @@ const plans: PricingPlan[] = [
           <div
             class="mt-4 inline-flex w-fit items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
             :class="
-              plan.popular
-                ? 'bg-indigo-100/80 text-brand-deep'
-                : 'bg-slate-100 text-slate-700'
+              plan.popular ? 'bg-indigo-100/80 text-brand-deep' : 'bg-slate-100 text-slate-700'
             "
           >
             <HardDrive class="h-3.5 w-3.5 text-brand-indigo" />
@@ -210,9 +203,7 @@ const plans: PricingPlan[] = [
               <span
                 class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
                 :class="
-                  plan.popular
-                    ? 'bg-indigo-100 text-brand-deep'
-                    : 'bg-emerald-50 text-emerald-600'
+                  plan.popular ? 'bg-indigo-100 text-brand-deep' : 'bg-emerald-50 text-emerald-600'
                 "
               >
                 <Check class="h-2.5 w-2.5" />
@@ -228,7 +219,7 @@ const plans: PricingPlan[] = [
               size="md"
               full-width
               :sheen="Boolean(plan.popular)"
-              @click="emit('sign-up')"
+              @click="goToPlanCheckout(plan.id)"
             >
               <span class="relative">{{ plan.ctaLabel }}</span>
               <ArrowRight class="relative h-4 w-4" />
@@ -238,13 +229,12 @@ const plans: PricingPlan[] = [
       </div>
 
       <!-- Free Plan Cloud Sync Limit Transparency Card -->
-      <div
-        data-reveal
-        class="mt-10 rounded-3xl border border-indigo-100 bg-slate-50/90 p-5 sm:p-6"
-      >
+      <div data-reveal class="mt-10 rounded-3xl border border-indigo-100 bg-slate-50/90 p-5 sm:p-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div class="flex items-start gap-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100/80 text-brand-deep">
+            <span
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100/80 text-brand-deep"
+            >
               <Info class="h-4.5 w-4.5" />
             </span>
             <div>
@@ -252,12 +242,23 @@ const plans: PricingPlan[] = [
                 How the Free Plan Cloud Sync Limit works
               </h3>
               <p class="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                Free accounts include <strong class="text-slate-900">250 MB of encrypted cloud sync</strong> (~250 screenshots, receipts, or notes) across <strong class="text-slate-900">2 devices</strong>. If you ever exceed 250 MB, your existing cloud memories stay safe and you can <strong class="text-slate-900">keep saving unlimited memories locally offline</strong> — new cloud uploads simply pause until you free up space or add 5 GB for <strong class="text-brand-deep">₱129/month</strong>.
+                Free accounts include
+                <strong class="text-slate-900">250 MB of encrypted cloud sync</strong> (~250
+                screenshots, receipts, or notes) across
+                <strong class="text-slate-900">2 devices</strong>. If you ever exceed 250 MB, your
+                existing cloud memories stay safe and you can
+                <strong class="text-slate-900"
+                  >keep saving unlimited memories locally offline</strong
+                >
+                — new cloud uploads simply pause until you free up space or add 5 GB for
+                <strong class="text-brand-deep">₱129/month</strong>.
               </p>
             </div>
           </div>
 
-          <span class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+          <span
+            class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700"
+          >
             <ShieldCheck class="h-3.5 w-3.5" />
             <span>No data lock-in</span>
           </span>
