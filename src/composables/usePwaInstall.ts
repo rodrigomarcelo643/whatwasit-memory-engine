@@ -1,9 +1,5 @@
 import { computed, ref } from 'vue'
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
-}
+import type { BeforeInstallPromptEvent } from '@/@types/desktop'
 
 const deferredPrompt = ref<BeforeInstallPromptEvent | null>(null)
 const isInstalled = ref(false)
