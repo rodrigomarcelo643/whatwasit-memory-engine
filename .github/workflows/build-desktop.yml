@@ -27,12 +27,7 @@ jobs:
           - platform: windows
             os: windows-latest
             build_cmd: pnpm run electron:build:win
-          - platform: macos
-            os: macos-latest
-            build_cmd: pnpm run electron:build:mac
-          - platform: linux
-            os: ubuntu-latest
-            build_cmd: pnpm run electron:build:linux
+          # macOS and Linux builds are skipped for now — Windows desktop build only
 
     steps:
       - name: Checkout repository
@@ -55,16 +50,43 @@ jobs:
       - name: Type-check frontend
         run: pnpm run type-check
 
+      - name: Set auto-increment desktop version for auto-updater
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            APP_VER="${GITHUB_REF#refs/tags/v}"
+          else
+            APP_VER="1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "Setting desktop build version to ${APP_VER}"
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version='${APP_VER}';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+
+      - name: Configure Desktop .env from WHATWASIT_ENV secret
+        shell: bash
+        env:
+          WHATWASIT_ENV: ${{ secrets.WHATWASIT_ENV }}
+          FALLBACK_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          if [[ -n "${WHATWASIT_ENV}" ]]; then
+            printf '%s\n' "${WHATWASIT_ENV}" > .env
+            echo "Loaded .env from WHATWASIT_ENV secret."
+          else
+            cat <<EOF > .env
+          VITE_APP_NAME=WhatWasIT?
+          VITE_BASE_URL=./
+          VITE_API_BASE_URL=http://localhost/whatwasit-app/backend/api
+          VITE_API_ORIGIN=http://localhost
+          VITE_UPLOAD_BASE_URL=http://localhost/whatwasit-app/backend/uploads
+          VITE_GOOGLE_CLIENT_ID=${FALLBACK_GOOGLE_CLIENT_ID}
+          VITE_USE_BACKEND=true
+          EOF
+            echo "WHATWASIT_ENV secret not set — using local XAMPP defaults."
+          fi
+
       - name: Build Electron Desktop Installer (${{ matrix.platform }})
         run: ${{ matrix.build_cmd }}
         env:
-          VITE_APP_NAME: WhatWasIT?
           VITE_BASE_URL: ./
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'http://localhost/whatwasit-app/backend/api' }}
-          VITE_API_ORIGIN: ${{ secrets.VITE_API_ORIGIN || 'http://localhost' }}
-          VITE_UPLOAD_BASE_URL: ${{ secrets.VITE_UPLOAD_BASE_URL || 'http://localhost/whatwasit-app/backend/uploads' }}
-          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
-          VITE_USE_BACKEND: ${{ vars.VITE_USE_BACKEND || 'true' }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
       - name: Upload Desktop Installer Artifacts
@@ -74,9 +96,8 @@ jobs:
           retention-days: 30
           path: |
             release/*.exe
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
+            release/*.exe.blockmap
+            release/latest*.yml
           if-no-files-found: error
 
   publish-downloadable-release:
@@ -100,9 +121,8 @@ jobs:
           generate_release_notes: true
           files: |
             artifacts/**/*.exe
-            artifacts/**/*.dmg
-            artifacts/**/*.AppImage
-            artifacts/**/*.deb
+            artifacts/**/*.exe.blockmap
+            artifacts/**/latest*.yml
 
       - name: Publish Rolling Downloadable Release (desktop-latest)
         if: "!startsWith(github.ref, 'refs/tags/v')"
@@ -111,14 +131,11 @@ jobs:
           tag_name: desktop-latest
           name: WhatWasIT? Desktop (Latest Build)
           body: |
-            Automated desktop builds of **WhatWasIT? (Unsa Gani To?)** for Windows, macOS, and Linux.
-            - **Windows:** Download the `.exe` installer (or portable `.exe`)
-            - **macOS:** Download the `.dmg` installer
-            - **Linux:** Download `.AppImage` or `.deb`
+            Automated Windows desktop build of **WhatWasIT? (Unsa Gani To?)** (with GitHub auto-update support).
+            - **Windows:** Download the `.exe` installer (macOS & Linux builds coming later)
           prerelease: false
           make_latest: true
           files: |
             artifacts/**/*.exe
-            artifacts/**/*.dmg
-            artifacts/**/*.AppImage
-            artifacts/**/*.deb
+            artifacts/**/*.exe.blockmap
+            artifacts/**/latest*.yml
