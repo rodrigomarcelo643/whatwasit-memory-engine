@@ -1,5 +1,15 @@
 import { computed, ref } from 'vue'
-import type { MemoryDetailKind } from '@/utils/memoryDetails'
+import type {
+  DemoCollection,
+  DemoConnection,
+  DemoMemory,
+  DemoReminder,
+  MemoryDetailKind,
+  PendingGoogleSignup,
+  TimeRangeFilter,
+  VaultPlanId,
+  VaultPlanInfo,
+} from '@/@types/vault'
 import { loadOfflineMemories, saveOfflineMemories } from '@/utils/localMemoryDb'
 import { useLocalVaultFolder } from '@/composables/useLocalVaultFolder'
 import { useToast } from '@/composables/useToast'
@@ -14,60 +24,15 @@ import {
 } from '@/services/api'
 import keyboardImg from '@/assets/samples/capture-keyboard.jpg'
 
-export interface DemoMemory {
-  id: string
-  title: string
-  category: string
-  source: string
-  savedAgo: string
-  savedDaysAgo: number
-  createdAtMs: number
-  price?: string
-  detailKind?: MemoryDetailKind
-  location?: string
-  ocrText: string
-  notes: string
-  tags: string[]
-  image?: string
-  fileSizeBytes?: number
-  isSynced?: boolean
-}
-
-export type TimeRangeFilter = 'all' | 'today' | 'week' | 'month'
-
-export interface DemoReminder {
-  id: string
-  prompt: string
-  meta: string
-  kind: 'memory' | 'collection' | 'connection'
-  memoryId?: string
-  targetRoute: string
-  dismissed: boolean
-  snoozed: boolean
-}
-
-export interface DemoCollection {
-  id: string
-  name: string
-  description: string
-  isSuggested: boolean
-  memoryIds: string[]
-  createdAt: string
-}
-
-export type VaultPlanId = 'free' | 'plus' | 'max'
-
-export interface VaultPlanInfo {
-  id: VaultPlanId
-  name: string
-  shortLabel: string
-  monthlyPrice: string
-  yearlyPrice: string
-  yearlyNote?: string
-  quotaMb: number
-  quotaLabel: string
-  deviceLimitLabel: string
-  features: string[]
+export type {
+  DemoCollection,
+  DemoConnection,
+  DemoMemory,
+  DemoReminder,
+  PendingGoogleSignup,
+  TimeRangeFilter,
+  VaultPlanId,
+  VaultPlanInfo,
 }
 
 export const VAULT_PLANS: Record<VaultPlanId, VaultPlanInfo> = {
@@ -124,23 +89,6 @@ export const VAULT_PLANS: Record<VaultPlanId, VaultPlanInfo> = {
       'Priority sync, Memory Book exports & shared collections',
     ],
   },
-}
-
-export interface DemoConnection {
-  id: string
-  title: string
-  reason: string
-  memoryIds: string[]
-  createdAt: string
-}
-
-export interface PendingGoogleSignup {
-  email: string
-  displayName: string
-  avatar: string | null
-  googleSub: string
-  accessToken?: string
-  credential?: string
 }
 
 const GUEST_MODE_KEY = 'whatwasit_guest_mode'
@@ -240,15 +188,49 @@ function formatCloudBytes(bytes: number): string {
   return `${Math.round(mb)} MB`
 }
 
+function formatRelativeTime(createdAtMs: number, nowMs = Date.now()): string {
+  const diffSec = Math.max(0, Math.floor((nowMs - createdAtMs) / 1000))
+  if (diffSec < 60) return 'Just now'
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`
+  const days = Math.floor(diffSec / 86400)
+  if (days < 7) return `${days}d ago`
+  if (days < 30) return `${Math.floor(days / 7)}w ago`
+  return `${Math.floor(days / 30)}mo ago`
+}
+
+function refreshMemoriesRelativeTime() {
+  const nowMs = Date.now()
+  let changed = false
+  const next = memories.value.map((m) => {
+    if (!m.createdAtMs) return m
+    const nextAgo = formatRelativeTime(m.createdAtMs, nowMs)
+    const nextDays = Math.max(0, Math.floor((nowMs - m.createdAtMs) / 86400000))
+    if (nextAgo !== m.savedAgo || nextDays !== m.savedDaysAgo) {
+      changed = true
+      return { ...m, savedAgo: nextAgo, savedDaysAgo: nextDays }
+    }
+    return m
+  })
+  if (changed) {
+    memories.value = next
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.setInterval(refreshMemoriesRelativeTime, 30_000)
+}
+
 function mapApiMemory(m: ApiMemory): DemoMemory {
+  const createdAtMs = m.createdAtMs || Date.now()
   return {
     id: String(m.id),
     title: m.title,
     category: m.category,
     source: m.source || 'Quick Capture',
-    savedAgo: m.savedAgo || 'Just now',
-    savedDaysAgo: m.savedDaysAgo ?? 0,
-    createdAtMs: m.createdAtMs || Date.now(),
+    savedAgo: formatRelativeTime(createdAtMs),
+    savedDaysAgo: Math.max(0, Math.floor((Date.now() - createdAtMs) / 86400000)),
+    createdAtMs,
     price: m.price || undefined,
     detailKind: m.detailKind || undefined,
     location: m.location || undefined,
@@ -258,6 +240,8 @@ function mapApiMemory(m: ApiMemory): DemoMemory {
     image: resolveMediaUrl(m.image),
     fileSizeBytes: m.fileSizeBytes ?? 0,
     isSynced: Boolean(m.isSynced),
+    shareToken: m.shareToken ?? null,
+    shareExpiresAt: m.shareExpiresAt ?? null,
   }
 }
 
@@ -381,11 +365,23 @@ async function hydrateFromBackend(force = false): Promise<boolean> {
     }
 
     const serverMemories = memoriesRes.memories.map(mapApiMemory)
+    const serverSignatureSet = new Set(
+      serverMemories.map(
+        (m) =>
+          `${m.title.trim().toLowerCase()}|${m.category.trim().toLowerCase()}|${(m.notes || '').trim().toLowerCase()}`,
+      ),
+    )
     const localSaved = ((await loadOfflineMemories()) ?? []).filter(
       (m) => !LEGACY_DEMO_MEMORY_IDS.has(m.id),
     )
-    const localUnsynced = localSaved.filter((m) => !/^\d+$/.test(m.id))
+    const localUnsynced = localSaved.filter((m) => {
+      if (/^\d+$/.test(m.id)) return false
+      const sig = `${m.title.trim().toLowerCase()}|${m.category.trim().toLowerCase()}|${(m.notes || '').trim().toLowerCase()}`
+      return !serverSignatureSet.has(sig)
+    })
     memories.value = [...localUnsynced, ...serverMemories]
+    refreshMemoriesRelativeTime()
+    void saveOfflineMemories(memories.value)
 
     collectionsState.value = colsRes.collections.map((c) => ({
       id: String(c.id),
@@ -1166,13 +1162,17 @@ export function useVaultStore() {
         tags: m.tags,
         image: m.image,
       }))
+      const pushedIds = new Set(unsynced.map((m) => m.id))
       const res = await api.syncPush(payload)
       if (typeof res.cloudUsedMb === 'number') {
         serverCloudUsedMb.value = res.cloudUsedMb
       }
-      // Re-hydrate so local clientUid items receive their real server IDs
+      // Remove pushed local temp IDs from IndexedDB BEFORE re-hydrating so they don't remain as Local Only duplicates
+      memories.value = memories.value.filter((m) => !pushedIds.has(m.id))
+      await saveOfflineMemories(memories.value)
+      // Re-hydrate so pushed items now appear cleanly with their real server IDs & isSynced = true
       await hydrateFromBackend(true)
-      void saveOfflineMemories(memories.value)
+      await saveOfflineMemories(memories.value)
     } catch {
       // Keep local memories safe if upload fails
     }
