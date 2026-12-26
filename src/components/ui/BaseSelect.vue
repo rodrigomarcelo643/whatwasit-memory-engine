@@ -2,11 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { animate } from 'framer-motion/dom'
 import { Check, ChevronDown } from 'lucide-vue-next'
+import type { BaseSelectOption } from '@/@types/ui'
 
-export interface BaseSelectOption {
-  value: string
-  label: string
-}
+export type { BaseSelectOption }
 
 const props = withDefaults(
   defineProps<{
