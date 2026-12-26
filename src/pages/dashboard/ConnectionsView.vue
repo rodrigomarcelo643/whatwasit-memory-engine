@@ -19,17 +19,9 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect, { type BaseSelectOption } from '@/components/ui/BaseSelect.vue'
 import BaseTabs, { type BaseTabItem } from '@/components/ui/BaseTabs.vue'
+import type { ConnectionThread } from '@/@types/dashboard'
 import { type DemoMemory, useVaultStore } from '@/composables/useVaultStore'
 import { getDetailBadgeIcon } from '@/utils/memoryDetails'
-
-interface ConnectionThread {
-  id: string
-  title: string
-  reason: string
-  type: 'auto' | 'manual'
-  items: DemoMemory[]
-  sharedTag?: string
-}
 
 const router = useRouter()
 const {
