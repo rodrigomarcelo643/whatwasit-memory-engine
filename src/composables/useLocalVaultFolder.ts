@@ -1,28 +1,6 @@
 import { computed, ref } from 'vue'
-import type { DemoMemory } from '@/composables/useVaultStore'
-
-interface WritableStreamLike {
-  write: (data: Blob | string | ArrayBuffer) => Promise<void>
-  close: () => Promise<void>
-}
-
-interface FileHandleLike {
-  createWritable: () => Promise<WritableStreamLike>
-}
-
-interface DirectoryHandleLike {
-  name: string
-  getDirectoryHandle: (name: string, options?: { create?: boolean }) => Promise<DirectoryHandleLike>
-  getFileHandle: (name: string, options?: { create?: boolean }) => Promise<FileHandleLike>
-  queryPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>
-  requestPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'prompt' | 'denied'>
-}
-
-type ShowDirPickerFn = (options?: {
-  id?: string
-  mode?: 'read' | 'readwrite'
-  startIn?: string
-}) => Promise<DirectoryHandleLike>
+import type { DirectoryHandleLike, ShowDirPickerFn } from '@/@types/files'
+import type { DemoMemory } from '@/@types/vault'
 
 const META_STORAGE_KEY = 'whatwasit_local_folder_meta'
 const IDB_NAME = 'whatwasit_fs_handles'
