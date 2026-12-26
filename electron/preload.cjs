@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('whatwasitElectron', {
   },
   setAutoWatch: (enabled) => ipcRenderer.invoke('desktop:set-auto-watch', Boolean(enabled)),
   notifyDevice: (payload) => ipcRenderer.invoke('desktop:notify', payload),
+  googleOAuthSignIn: (clientId) => ipcRenderer.invoke('desktop:google-oauth', clientId),
   onNavigate: (callback) => {
     const handler = (_event, route) => callback(route)
     ipcRenderer.on('desktop:navigate', handler)
