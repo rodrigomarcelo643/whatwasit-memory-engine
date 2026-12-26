@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { BookSpaceConfig, HardboundTheme, SequenceOrder } from '@/@types/dashboard'
 import { useRoute, useRouter } from 'vue-router'
 import { animate } from 'framer-motion/dom'
 import {
@@ -34,27 +35,6 @@ import mainLogo from '@/assets/logo/main_logo.png'
 const route = useRoute()
 const router = useRouter()
 const { userName, spaces, memories, updateMemory } = useVaultStore()
-
-type SequenceOrder = 'chronological' | 'newest' | 'custom'
-
-interface BookSpaceConfig {
-  title: string
-  subtitle: string
-  author: string
-  order: SequenceOrder
-  customOrderIds: string[]
-  excludedIds: string[]
-}
-
-interface HardboundTheme {
-  coverBg: string
-  spineBg: string
-  foilText: string
-  foilBorder: string
-  badgeBg: string
-  ribbonBg: string
-  seriesLabel: string
-}
 
 const HARDBOUND_THEMES: HardboundTheme[] = [
   {
