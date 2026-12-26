@@ -11,7 +11,7 @@
     {
       "provider": "github",
       "owner": "rodrigomarcelo643",
-      "repo": "whatwasit-memory-engine",
+      "repo": "whatwasit-memory-vault",
       "releaseType": "release"
     }
   ],
@@ -39,7 +39,8 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "WhatWasIT?",
+    "shortcutName": "WhatWasIT",
+    "runAfterFinish": true,
     "license": "build/LICENSE_EULA.txt"
   },
   "mac": {
