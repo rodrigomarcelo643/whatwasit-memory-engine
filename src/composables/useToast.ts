@@ -1,14 +1,7 @@
 import { ref } from 'vue'
+import type { ToastItem, ToastVariant } from '@/@types/ui'
 
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info'
-
-export interface ToastItem {
-  id: string
-  variant: ToastVariant
-  title?: string
-  message: string
-  durationMs: number
-}
+export type { ToastItem, ToastVariant }
 
 const toasts = ref<ToastItem[]>([])
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
