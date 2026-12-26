@@ -1,16 +1,8 @@
 <script setup lang="ts">
 import BaseSkeleton from '@/components/ui/BaseSkeleton.vue'
+import type { SkeletonVariant } from '@/@types/ui'
 
-export type SkeletonVariant =
-  | 'sidebar'
-  | 'navbar'
-  | 'library'
-  | 'board'
-  | 'recall'
-  | 'collections'
-  | 'connections'
-  | 'resurfacing'
-  | 'settings'
+export type { SkeletonVariant }
 
 defineProps<{
   variant: SkeletonVariant
