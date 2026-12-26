@@ -5,10 +5,10 @@ import {
   BellRing,
   Camera,
   Check,
-  CheckCircle2,
   Cloud,
   CreditCard,
   Crown,
+  DoorOpen,
   Download,
   FileText,
   FolderSearch,
@@ -37,6 +37,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect, { type BaseSelectOption } from '@/components/ui/BaseSelect.vue'
 import BaseTabs, { type BaseTabItem } from '@/components/ui/BaseTabs.vue'
+import LogoutConfirmModal from '@/components/dashboard/LogoutConfirmModal.vue'
 import { VAULT_PLANS, type VaultPlanId, useVaultStore } from '@/composables/useVaultStore'
 import { useDesktopCapture } from '@/composables/useDesktopCapture'
 import { useLocalVaultFolder } from '@/composables/useLocalVaultFolder'
@@ -71,7 +72,21 @@ const {
   addSpace,
   renameSpace,
   deleteSpace,
+  logout,
 } = useVaultStore()
+
+const isLogoutModalOpen = ref(false)
+
+async function confirmSettingsLogout() {
+  isLogoutModalOpen.value = false
+  try {
+    sessionStorage.removeItem('whatwasit_vault_unlocked_session')
+  } catch {
+    // Ignore
+  }
+  await logout()
+  router.push('/')
+}
 
 const {
   isSupported: isLocalFolderSupported,
@@ -114,15 +129,20 @@ function handleDisconnectLocalVaultFolder() {
   showToast('Disconnected local computer Vault folder')
 }
 
-const { canInstall: canInstallPwa, isInstalled: isPwaInstalled, triggerInstall: triggerPwaInstall } =
-  usePwaInstall()
+const {
+  canInstall: canInstallPwa,
+  isInstalled: isPwaInstalled,
+  triggerInstall: triggerPwaInstall,
+} = usePwaInstall()
 
 async function handleInstallDesktopPwa() {
   const result = await triggerPwaInstall()
   if (result === 'accepted') {
     showToast('WhatWasIT? installed as a Desktop App!')
   } else if (result === 'unavailable') {
-    showToast('Use your browser address bar Install icon (or Chrome Menu -> Cast, save, and share -> Install page as app)')
+    showToast(
+      'Use your browser address bar Install icon (or Chrome Menu -> Cast, save, and share -> Install page as app)',
+    )
   }
 }
 
@@ -263,8 +283,17 @@ const planList = [VAULT_PLANS.free, VAULT_PLANS.plus, VAULT_PLANS.max]
 
 function handleSelectPlan(planId: VaultPlanId) {
   if (currentPlanId.value === planId) return
-  upgradePlan(planId)
-  showToast(`Switched to ${VAULT_PLANS[planId].name} (${VAULT_PLANS[planId].quotaLabel} Cloud Sync)`)
+  if (planId === 'free') {
+    upgradePlan(planId)
+    showToast(
+      `Switched to ${VAULT_PLANS[planId].name} (${VAULT_PLANS[planId].quotaLabel} Cloud Sync)`,
+    )
+    return
+  }
+  router.push({
+    path: '/checkout',
+    query: { plan: planId, billing: billingCycle.value },
+  })
 }
 
 const toast = useToast()
@@ -426,12 +455,7 @@ async function handleSaveVaultLockPassword() {
   try {
     await saveVaultLockSetting(true, pw, hasVaultLockPassword.value ? currentPw : undefined)
     closeVaultLockForm()
-    showToast(
-      hasVaultLockPassword.value
-        ? 'Vault MPIN updated'
-        : 'Vault MPIN enabled',
-      'success',
-    )
+    showToast(hasVaultLockPassword.value ? 'Vault MPIN updated' : 'Vault MPIN enabled', 'success')
   } catch (err) {
     vaultLockError.value = err instanceof ApiError ? err.message : 'Could not save Vault MPIN.'
   } finally {
@@ -451,20 +475,26 @@ const passwordChecks = computed(() => [
   { id: 'length', label: 'At least 8 characters', passed: newPassword.value.length >= 8 },
   { id: 'upper', label: '1 uppercase letter (A-Z)', passed: /[A-Z]/.test(newPassword.value) },
   { id: 'lower', label: '1 lowercase letter (a-z)', passed: /[a-z]/.test(newPassword.value) },
-  { id: 'special', label: '1 special character (!@#$...)', passed: /[^A-Za-z0-9]/.test(newPassword.value) },
+  {
+    id: 'special',
+    label: '1 special character (!@#$...)',
+    passed: /[^A-Za-z0-9]/.test(newPassword.value),
+  },
 ])
 
-const passedCheckCount = computed(
-  () => passwordChecks.value.filter((c) => c.passed).length,
-)
+const passedCheckCount = computed(() => passwordChecks.value.filter((c) => c.passed).length)
 
 const isPasswordValid = computed(() => passedCheckCount.value === passwordChecks.value.length)
 
 const passwordStrength = computed(() => {
-  if (!newPassword.value) return { label: '', barClass: 'bg-slate-200', textClass: 'text-slate-400' }
-  if (passedCheckCount.value <= 1) return { label: 'Weak', barClass: 'bg-rose-500', textClass: 'text-rose-600' }
-  if (passedCheckCount.value === 2) return { label: 'Fair', barClass: 'bg-amber-500', textClass: 'text-amber-600' }
-  if (passedCheckCount.value === 3) return { label: 'Good', barClass: 'bg-blue-500', textClass: 'text-brand-blue' }
+  if (!newPassword.value)
+    return { label: '', barClass: 'bg-slate-200', textClass: 'text-slate-400' }
+  if (passedCheckCount.value <= 1)
+    return { label: 'Weak', barClass: 'bg-rose-500', textClass: 'text-rose-600' }
+  if (passedCheckCount.value === 2)
+    return { label: 'Fair', barClass: 'bg-amber-500', textClass: 'text-amber-600' }
+  if (passedCheckCount.value === 3)
+    return { label: 'Good', barClass: 'bg-blue-500', textClass: 'text-brand-blue' }
   return { label: 'Strong', barClass: 'bg-emerald-500', textClass: 'text-emerald-600' }
 })
 
@@ -503,8 +533,7 @@ async function handleChangePassword() {
       })
       hasPassword.value = true
     } catch (err) {
-      passwordError.value =
-        err instanceof ApiError ? err.message : 'Unable to update password.'
+      passwordError.value = err instanceof ApiError ? err.message : 'Unable to update password.'
       return
     }
   } else {
@@ -608,11 +637,23 @@ function clearLocalPreferences() {
   <div class="mx-auto w-full max-w-6xl">
     <!-- Header & Global Tabs -->
     <div>
-      <div class="flex items-center gap-2 text-brand-indigo">
-        <Settings class="h-4.5 w-4.5" />
-        <h1 class="font-display text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
-          Settings
-        </h1>
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-brand-indigo">
+          <Settings class="h-4.5 w-4.5" />
+          <h1 class="font-display text-xl font-extrabold tracking-tight text-slate-950 sm:text-2xl">
+            Settings
+          </h1>
+        </div>
+
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          class="!border-rose-200/80 !text-rose-600 hover:!bg-rose-50"
+          @click="isLogoutModalOpen = true"
+        >
+          <DoorOpen class="h-4 w-4" />
+          <span>Log Out</span>
+        </BaseButton>
       </div>
       <div data-tour="settings-tabs" class="-mx-1 mt-4 overflow-x-auto px-1 pb-0.5">
         <BaseTabs v-model="activeTab" :tabs="settingsTabs" class="min-w-max" />
@@ -624,17 +665,20 @@ function clearLocalPreferences() {
       v-if="isCurrentTabLockedForGuest"
       class="mt-6 rounded-3xl border border-slate-200/90 bg-white p-8 text-center shadow-2xs sm:mt-7 sm:p-12"
     >
-      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-brand-indigo ring-1 ring-indigo-200/80">
+      <div
+        class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-brand-indigo ring-1 ring-indigo-200/80"
+      >
         <Lock class="h-7 w-7" />
       </div>
-      <h2 class="font-display mt-4 text-xl font-extrabold text-slate-950">
-        Sign In Required
-      </h2>
+      <h2 class="font-display mt-4 text-xl font-extrabold text-slate-950">Sign In Required</h2>
       <p class="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-500 sm:text-sm">
-        You're currently using <strong class="text-slate-700">Offline Guest Mode</strong>. Sign in or create a verified account to manage your Profile, Security &amp; Vault MPIN, and Cloud Plan.
+        You're currently using <strong class="text-slate-700">Offline Guest Mode</strong>. Sign in
+        or create a verified account to manage your Profile, Security &amp; Vault MPIN, and Cloud
+        Plan.
       </p>
       <p class="mt-2 text-[11px] font-medium text-slate-400">
-        Local setup options in <strong>Vault &amp; Spaces</strong> and <strong>Data &amp; Storage</strong> remain fully available offline.
+        Local setup options in <strong>Vault &amp; Spaces</strong> and
+        <strong>Data &amp; Storage</strong> remain fully available offline.
       </p>
       <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
         <BaseButton variant="primary" size="md" sheen @click="openCloudAuthModal">
@@ -663,7 +707,9 @@ function clearLocalPreferences() {
             class="hidden"
             @change="onAvatarSelected"
           />
-          <div class="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple shadow-sm">
+          <div
+            class="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple shadow-sm"
+          >
             <img
               v-if="draftAvatar"
               :src="draftAvatar"
@@ -732,22 +778,11 @@ function clearLocalPreferences() {
         />
 
         <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-5">
-          <BaseButton
-            v-if="isProfileDirty"
-            variant="ghost"
-            size="md"
-            @click="resetProfileDraft"
-          >
+          <BaseButton v-if="isProfileDirty" variant="ghost" size="md" @click="resetProfileDraft">
             <RotateCcw class="h-3.5 w-3.5" />
             <span>Discard</span>
           </BaseButton>
-          <BaseButton
-            type="submit"
-            variant="primary"
-            size="md"
-            sheen
-            :disabled="!isProfileDirty"
-          >
+          <BaseButton type="submit" variant="primary" size="md" sheen :disabled="!isProfileDirty">
             <Check class="relative h-4 w-4" />
             <span class="relative">Save Profile</span>
           </BaseButton>
@@ -762,7 +797,9 @@ function clearLocalPreferences() {
         class="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-7"
       >
         <div class="flex items-center gap-2.5">
-          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-brand-indigo">
+          <span
+            class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-brand-indigo"
+          >
             <KeyRound class="h-4.5 w-4.5" />
           </span>
           <div>
@@ -869,9 +906,7 @@ function clearLocalPreferences() {
                 <span
                   class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
                   :class="
-                    rule.passed
-                      ? 'bg-emerald-500 text-white'
-                      : 'border border-slate-300 bg-white'
+                    rule.passed ? 'bg-emerald-500 text-white' : 'border border-slate-300 bg-white'
                   "
                 >
                   <Check v-if="rule.passed" class="h-2.5 w-2.5" />
@@ -892,9 +927,13 @@ function clearLocalPreferences() {
 
       <!-- Session & Local Lock Card -->
       <section class="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-7">
-        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+        <div
+          class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5"
+        >
           <div class="flex items-center gap-3">
-            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <span
+              class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"
+            >
               <Monitor class="h-4.5 w-4.5" />
             </span>
             <div>
@@ -902,7 +941,9 @@ function clearLocalPreferences() {
               <p class="text-xs text-slate-500">Signed in locally as {{ userEmail }}</p>
             </div>
           </div>
-          <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+          <span
+            class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700"
+          >
             Active Now
           </span>
         </div>
@@ -912,7 +953,11 @@ function clearLocalPreferences() {
             <div class="flex items-center gap-3">
               <span
                 class="flex h-9 w-9 items-center justify-center rounded-xl"
-                :class="vaultLockEnabled ? 'bg-indigo-50 text-brand-indigo' : 'bg-slate-100 text-slate-600'"
+                :class="
+                  vaultLockEnabled
+                    ? 'bg-indigo-50 text-brand-indigo'
+                    : 'bg-slate-100 text-slate-600'
+                "
               >
                 <Lock class="h-4.5 w-4.5" />
               </span>
@@ -993,11 +1038,15 @@ function clearLocalPreferences() {
           />
         </div>
 
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
+        <div
+          class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5"
+        >
           <div class="flex items-center gap-3">
             <span
               class="flex h-9 w-9 items-center justify-center rounded-xl"
-              :class="isOfflineMode ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'"
+              :class="
+                isOfflineMode ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'
+              "
             >
               <WifiOff v-if="isOfflineMode" class="h-4.5 w-4.5" />
               <Cloud v-else class="h-4.5 w-4.5" />
@@ -1049,10 +1098,13 @@ function clearLocalPreferences() {
               Connected &amp; Authorized Desktop Apps
             </h2>
             <p class="mt-0.5 text-xs text-slate-500">
-              Authorize installed OS screenshot apps (Windows Snipping Tool, ShareX, Greenshot) to send captures directly to your Vault — even when the browser is closed.
+              Authorize installed OS screenshot apps (Windows Snipping Tool, ShareX, Greenshot) to
+              send captures directly to your Vault — even when the browser is closed.
             </p>
           </div>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-brand-deep">
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-brand-deep"
+          >
             <ShieldCheck class="h-3.5 w-3.5 text-brand-indigo" />
             Scoped Capture Access
           </span>
@@ -1070,7 +1122,9 @@ function clearLocalPreferences() {
           <!-- Installable Desktop App (PWA) -->
           <div class="flex flex-wrap items-center justify-between gap-4 bg-indigo-50/35 p-4">
             <div class="flex items-start gap-3">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-indigo text-white">
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-indigo text-white"
+              >
                 <Monitor class="h-4.5 w-4.5" />
               </span>
               <div>
@@ -1086,11 +1140,18 @@ function clearLocalPreferences() {
                           : 'bg-slate-100 text-slate-600'
                     "
                   >
-                    {{ isPwaInstalled ? 'Installed' : canInstallPwa ? 'Ready to Install' : 'Desktop & Mobile' }}
+                    {{
+                      isPwaInstalled
+                        ? 'Installed'
+                        : canInstallPwa
+                          ? 'Ready to Install'
+                          : 'Desktop & Mobile'
+                    }}
                   </span>
                 </div>
                 <p class="mt-0.5 text-xs text-slate-500">
-                  Install WhatWasIT? onto your Windows taskbar/desktop as a standalone app with OS Share Target support.
+                  Install WhatWasIT? onto your Windows taskbar/desktop as a standalone app with OS
+                  Share Target support.
                 </p>
               </div>
             </div>
@@ -1116,12 +1177,16 @@ function clearLocalPreferences() {
           <!-- Installed App 1: Windows Snipping Tool & PrintScreen (OS Companion Bridge) -->
           <div class="flex flex-wrap items-center justify-between gap-4 p-4">
             <div class="flex items-start gap-3">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-brand-indigo">
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-brand-indigo"
+              >
                 <Scissors class="h-4.5 w-4.5" />
               </span>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <p class="text-sm font-bold text-slate-900">Windows Snipping Tool &amp; PrintScreen</p>
+                  <p class="text-sm font-bold text-slate-900">
+                    Windows Snipping Tool &amp; PrintScreen
+                  </p>
                   <span
                     class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
                     :class="
@@ -1130,11 +1195,17 @@ function clearLocalPreferences() {
                         : 'bg-slate-100 text-slate-600'
                     "
                   >
-                    {{ authorizedDesktopApps.snippingTool ? 'Authorized · OS Bridge' : 'Not Connected' }}
+                    {{
+                      authorizedDesktopApps.snippingTool
+                        ? 'Authorized · OS Bridge'
+                        : 'Not Connected'
+                    }}
                   </span>
                 </div>
                 <p class="mt-0.5 text-xs text-slate-500">
-                  Captures <strong class="text-slate-700">Win+Shift+S</strong> &amp; <strong class="text-slate-700">PrtScn</strong> across your entire OS, auto-detects the active app (TikTok, FB, IG, Chrome), and saves directly to your Vault.
+                  Captures <strong class="text-slate-700">Win+Shift+S</strong> &amp;
+                  <strong class="text-slate-700">PrtScn</strong> across your entire OS, auto-detects
+                  the active app (TikTok, FB, IG, Chrome), and saves directly to your Vault.
                 </p>
               </div>
             </div>
@@ -1143,7 +1214,12 @@ function clearLocalPreferences() {
               <BaseButton variant="secondary" size="sm" @click="copyCompanionCommand">
                 Copy Launch Command
               </BaseButton>
-              <BaseButton variant="primary" size="sm" sheen @click="downloadCompanionBridgeLauncher">
+              <BaseButton
+                variant="primary"
+                size="sm"
+                sheen
+                @click="downloadCompanionBridgeLauncher"
+              >
                 <Download class="relative h-3.5 w-3.5" />
                 <span class="relative">Authorize &amp; Download</span>
               </BaseButton>
@@ -1153,7 +1229,9 @@ function clearLocalPreferences() {
           <!-- Installed App 2: ShareX / Greenshot / Lightshot -->
           <div class="flex flex-wrap items-center justify-between gap-4 p-4">
             <div class="flex items-start gap-3">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700"
+              >
                 <FolderSearch class="h-4.5 w-4.5" />
               </span>
               <div>
@@ -1167,11 +1245,16 @@ function clearLocalPreferences() {
                         : 'bg-slate-100 text-slate-600'
                     "
                   >
-                    {{ authorizedDesktopApps.shareX ? 'Authorized · Capture Only' : 'Ready to Authorize' }}
+                    {{
+                      authorizedDesktopApps.shareX
+                        ? 'Authorized · Capture Only'
+                        : 'Ready to Authorize'
+                    }}
                   </span>
                 </div>
                 <p class="mt-0.5 text-xs text-slate-500">
-                  Uses the same authorized Windows Companion Bridge — any snip copied by ShareX, Greenshot, or Lightshot is tagged and stored automatically.
+                  Uses the same authorized Windows Companion Bridge — any snip copied by ShareX,
+                  Greenshot, or Lightshot is tagged and stored automatically.
                 </p>
               </div>
             </div>
@@ -1188,12 +1271,16 @@ function clearLocalPreferences() {
           <!-- Browser-Level Clipboard & OS Notification Permissions -->
           <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-50/60 p-4">
             <div class="flex items-start gap-3">
-              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700"
+              >
                 <BellRing class="h-4.5 w-4.5" />
               </span>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <p class="text-sm font-bold text-slate-900">Browser Clipboard &amp; OS Notifications</p>
+                  <p class="text-sm font-bold text-slate-900">
+                    Browser Clipboard &amp; OS Notifications
+                  </p>
                   <span
                     class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
                     :class="
@@ -1210,7 +1297,8 @@ function clearLocalPreferences() {
                   </span>
                 </div>
                 <p class="mt-0.5 text-xs text-slate-500">
-                  Lightweight browser-only mode: detects snips when you switch back to WhatWasIT? and triggers native desktop notifications.
+                  Lightweight browser-only mode: detects snips when you switch back to WhatWasIT?
+                  and triggers native desktop notifications.
                 </p>
               </div>
             </div>
@@ -1242,16 +1330,23 @@ function clearLocalPreferences() {
       <section class="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-7">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="font-display text-base font-extrabold text-slate-950">Manage Vault Spaces</h2>
+            <h2 class="font-display text-base font-extrabold text-slate-950">
+              Manage Vault Spaces
+            </h2>
             <p class="text-xs text-slate-500">Create, rename, or remove custom spaces anytime.</p>
           </div>
-          <span class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep">
+          <span
+            class="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-deep"
+          >
             {{ spaces.length }} spaces
           </span>
         </div>
 
         <!-- Add New Space Inline Form -->
-        <form class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="handleAddSpace">
+        <form
+          class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"
+          @submit.prevent="handleAddSpace"
+        >
           <div class="flex-1">
             <BaseInput
               id="settings-new-space"
@@ -1308,7 +1403,9 @@ function clearLocalPreferences() {
             <div v-else class="flex min-w-0 items-center gap-2.5">
               <Hash class="h-4 w-4 shrink-0 text-brand-indigo" />
               <span class="truncate text-sm font-bold text-slate-900">{{ space }}</span>
-              <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+              <span
+                class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500"
+              >
                 {{ countInSpace(space) }}
               </span>
             </div>
@@ -1346,7 +1443,9 @@ function clearLocalPreferences() {
       >
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex items-center gap-3">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-sm">
+            <span
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-sm"
+            >
               <Zap v-if="currentPlan.id === 'free'" class="h-5 w-5" />
               <Crown v-else class="h-5 w-5" />
             </span>
@@ -1355,12 +1454,15 @@ function clearLocalPreferences() {
                 <h2 class="font-display text-lg font-extrabold text-slate-950">
                   {{ currentPlan.name }}
                 </h2>
-                <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-deep">
+                <span
+                  class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-deep"
+                >
                   Current Plan
                 </span>
               </div>
               <p class="mt-0.5 text-xs text-slate-500">
-                {{ currentPlan.quotaLabel }} Cloud Sync · {{ currentPlan.deviceLimitLabel }} · Unlimited local offline storage
+                {{ currentPlan.quotaLabel }} Cloud Sync · {{ currentPlan.deviceLimitLabel }} ·
+                Unlimited local offline storage
               </p>
             </div>
           </div>
@@ -1411,7 +1513,8 @@ function clearLocalPreferences() {
           <p class="mt-2 flex items-start gap-1.5 text-[11px] text-slate-500">
             <Info class="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-indigo" />
             <span>
-              Exceeding your cloud limit never locks your local captures — offline storage stays unlimited, while cloud sync pauses until you free space or upgrade.
+              Exceeding your cloud limit never locks your local captures — offline storage stays
+              unlimited, while cloud sync pauses until you free space or upgrade.
             </span>
           </p>
         </div>
@@ -1456,7 +1559,9 @@ function clearLocalPreferences() {
                   <HardDrive class="h-3.5 w-3.5 text-brand-indigo" />
                   <span>{{ plan.quotaLabel }} Cloud Sync</span>
                 </p>
-                <span class="text-[10px] font-semibold text-slate-400">{{ plan.deviceLimitLabel }}</span>
+                <span class="text-[10px] font-semibold text-slate-400">{{
+                  plan.deviceLimitLabel
+                }}</span>
               </div>
 
               <ul class="space-y-1.5 pt-1">
@@ -1474,7 +1579,13 @@ function clearLocalPreferences() {
 
           <div class="mt-5">
             <BaseButton
-              :variant="currentPlanId === plan.id ? 'secondary' : plan.id === 'plus' ? 'primary' : 'secondary'"
+              :variant="
+                currentPlanId === plan.id
+                  ? 'secondary'
+                  : plan.id === 'plus'
+                    ? 'primary'
+                    : 'secondary'
+              "
               size="sm"
               full-width
               :sheen="plan.id === 'plus' && currentPlanId !== plan.id"
@@ -1527,7 +1638,11 @@ function clearLocalPreferences() {
               </span>
             </div>
             <p class="mt-1 text-xs text-slate-500">
-              Connect a folder on your computer so every Vault Space (<strong class="text-slate-700">{{ spaces.slice(0, 3).join(', ') }}</strong>...) is automatically mirrored into clean local folders — completely offline even while Cloud Sync is OFF.
+              Connect a folder on your computer so every Vault Space (<strong
+                class="text-slate-700"
+                >{{ spaces.slice(0, 3).join(', ') }}</strong
+              >...) is automatically mirrored into clean local folders — completely offline even
+              while Cloud Sync is OFF.
             </p>
           </div>
         </div>
@@ -1541,28 +1656,29 @@ function clearLocalPreferences() {
         </div>
 
         <!-- Visual Organized Folder Preview -->
-        <div class="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4 font-mono text-[11px] leading-relaxed text-slate-600">
-          <p class="font-bold text-slate-800">
-            📁 {{ localFolderName || 'WhatWasIT-Vault' }}/
-          </p>
-          <p
-            v-for="(sp, idx) in spaces.slice(0, 3)"
-            :key="sp"
-            class="pl-4 text-slate-600"
-          >
-            {{ idx === Math.min(spaces.length, 3) - 1 ? '└──' : '├──' }} 📁 {{ sp }}/ <span class="text-slate-400">(organized images &amp; notes)</span>
+        <div
+          class="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4 font-mono text-[11px] leading-relaxed text-slate-600"
+        >
+          <p class="font-bold text-slate-800">📁 {{ localFolderName || 'WhatWasIT-Vault' }}/</p>
+          <p v-for="(sp, idx) in spaces.slice(0, 3)" :key="sp" class="pl-4 text-slate-600">
+            {{ idx === Math.min(spaces.length, 3) - 1 ? '└──' : '├──' }} 📁 {{ sp }}/
+            <span class="text-slate-400">(organized images &amp; notes)</span>
           </p>
         </div>
 
         <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p v-if="isLocalFolderConnected" class="text-xs font-medium text-emerald-700">
-            ✓ {{ localFolderFileCount }} organized files saved locally{{ localFolderLastSynced ? ` · Last synced ${localFolderLastSynced}` : '' }}
+            ✓ {{ localFolderFileCount }} organized files saved locally{{
+              localFolderLastSynced ? ` · Last synced ${localFolderLastSynced}` : ''
+            }}
           </p>
           <p v-else-if="localFolderNeedsResume" class="text-xs font-medium text-brand-deep">
-            Folder "{{ localFolderName }}" is remembered — click Resume Access to continue auto-saving after refresh.
+            Folder "{{ localFolderName }}" is remembered — click Resume Access to continue
+            auto-saving after refresh.
           </p>
           <p v-else class="text-xs text-slate-500">
-            New captures &amp; edits will auto-save directly into their matching Space folder on your PC.
+            New captures &amp; edits will auto-save directly into their matching Space folder on
+            your PC.
           </p>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -1576,11 +1692,7 @@ function clearLocalPreferences() {
                 <RotateCcw class="h-3.5 w-3.5" />
                 <span>{{ isSyncingLocalFolder ? 'Organizing...' : 'Sync Folder Now' }}</span>
               </BaseButton>
-              <BaseButton
-                variant="secondary"
-                size="sm"
-                @click="handleDisconnectLocalVaultFolder"
-              >
+              <BaseButton variant="secondary" size="sm" @click="handleDisconnectLocalVaultFolder">
                 Disconnect
               </BaseButton>
             </template>
@@ -1595,11 +1707,7 @@ function clearLocalPreferences() {
                 <FolderSearch class="relative h-3.5 w-3.5" />
                 <span class="relative">Resume Access</span>
               </BaseButton>
-              <BaseButton
-                variant="secondary"
-                size="sm"
-                @click="handleDisconnectLocalVaultFolder"
-              >
+              <BaseButton variant="secondary" size="sm" @click="handleDisconnectLocalVaultFolder">
                 Unlink
               </BaseButton>
             </template>
@@ -1613,7 +1721,9 @@ function clearLocalPreferences() {
               @click="handleConnectLocalVaultFolder"
             >
               <FolderSearch class="relative h-3.5 w-3.5" />
-              <span class="relative">{{ isSyncingLocalFolder ? 'Organizing...' : 'Connect Computer Folder' }}</span>
+              <span class="relative">{{
+                isSyncingLocalFolder ? 'Organizing...' : 'Connect Computer Folder'
+              }}</span>
             </BaseButton>
           </div>
         </div>
@@ -1628,22 +1738,32 @@ function clearLocalPreferences() {
         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
             <p class="text-[11px] font-semibold text-slate-500">Memories</p>
-            <p class="font-display mt-1 text-2xl font-extrabold text-slate-950">{{ memories.length }}</p>
+            <p class="font-display mt-1 text-2xl font-extrabold text-slate-950">
+              {{ memories.length }}
+            </p>
           </div>
           <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
             <p class="text-[11px] font-semibold text-slate-500">Collections</p>
-            <p class="font-display mt-1 text-2xl font-extrabold text-slate-950">{{ collections.length }}</p>
+            <p class="font-display mt-1 text-2xl font-extrabold text-slate-950">
+              {{ collections.length }}
+            </p>
           </div>
           <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
             <p class="text-[11px] font-semibold text-slate-500">Spaces</p>
-            <p class="font-display mt-1 text-2xl font-extrabold text-slate-950">{{ spaces.length }}</p>
+            <p class="font-display mt-1 text-2xl font-extrabold text-slate-950">
+              {{ spaces.length }}
+            </p>
           </div>
         </div>
 
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
+        <div
+          class="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5"
+        >
           <div>
             <p class="text-sm font-bold text-slate-900">Export Vault Backup (JSON)</p>
-            <p class="text-xs text-slate-500">Download a portable copy of your memories, spaces, and collections.</p>
+            <p class="text-xs text-slate-500">
+              Download a portable copy of your memories, spaces, and collections.
+            </p>
           </div>
           <BaseButton variant="secondary" size="sm" @click="exportVaultJson">
             <Download class="h-3.5 w-3.5 text-brand-indigo" />
@@ -1651,10 +1771,14 @@ function clearLocalPreferences() {
           </BaseButton>
         </div>
 
-        <div class="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
+        <div
+          class="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5"
+        >
           <div>
             <p class="text-sm font-bold text-rose-700">Clear Cached Local Preferences</p>
-            <p class="text-xs text-slate-500">Removes saved browser onboarding data without deleting your session.</p>
+            <p class="text-xs text-slate-500">
+              Removes saved browser onboarding data without deleting your session.
+            </p>
           </div>
           <BaseButton
             variant="secondary"
@@ -1678,12 +1802,11 @@ function clearLocalPreferences() {
         aria-modal="true"
         aria-labelledby="vault-mpin-modal-title"
       >
-        <div
-          class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-          @click="closeVaultLockForm"
-        />
+        <div class="fixed inset-0 bg-slate-950/50 backdrop-blur-xs" @click="closeVaultLockForm" />
 
-        <div class="relative z-10 w-full max-w-[440px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(15,23,42,0.45)]">
+        <div
+          class="relative z-10 w-full max-w-[440px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(15,23,42,0.45)]"
+        >
           <div aria-hidden="true" class="mx-auto mt-3.5 h-1 w-12 rounded-full bg-slate-200/90" />
 
           <button
@@ -1697,11 +1820,16 @@ function clearLocalPreferences() {
 
           <div class="p-6 sm:p-7">
             <div class="flex items-center gap-3">
-              <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-sm">
+              <span
+                class="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-sm"
+              >
                 <Lock class="h-5 w-5" />
               </span>
               <div>
-                <h2 id="vault-mpin-modal-title" class="font-display text-lg font-extrabold text-slate-950">
+                <h2
+                  id="vault-mpin-modal-title"
+                  class="font-display text-lg font-extrabold text-slate-950"
+                >
                   {{ hasVaultLockPassword ? 'Update Vault MPIN' : 'Set Vault MPIN' }}
                 </h2>
                 <p class="text-xs text-slate-500">
@@ -1739,7 +1867,9 @@ function clearLocalPreferences() {
               <BaseInput
                 id="sec-vault-lock-pw"
                 v-model="vaultLockDraft"
-                :label="hasVaultLockPassword ? 'New 4-Digit Vault MPIN' : 'Create 4-Digit Vault MPIN'"
+                :label="
+                  hasVaultLockPassword ? 'New 4-Digit Vault MPIN' : 'Create 4-Digit Vault MPIN'
+                "
                 type="password"
                 digits-only
                 :maxlength="4"
@@ -1752,7 +1882,9 @@ function clearLocalPreferences() {
                 <BaseInput
                   id="sec-vault-lock-confirm"
                   v-model="confirmVaultLockDraft"
-                  :label="hasVaultLockPassword ? 'Confirm New Vault MPIN' : 'Confirm 4-Digit Vault MPIN'"
+                  :label="
+                    hasVaultLockPassword ? 'Confirm New Vault MPIN' : 'Confirm 4-Digit Vault MPIN'
+                  "
                   type="password"
                   digits-only
                   :maxlength="4"
@@ -1774,9 +1906,17 @@ function clearLocalPreferences() {
                 <BaseButton variant="secondary" size="md" @click="closeVaultLockForm">
                   Cancel
                 </BaseButton>
-                <BaseButton type="submit" variant="primary" size="md" sheen :loading="isSavingVaultLock">
+                <BaseButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  sheen
+                  :loading="isSavingVaultLock"
+                >
                   <ShieldCheck class="relative h-4 w-4" />
-                  <span class="relative">{{ hasVaultLockPassword ? 'Update MPIN' : 'Confirm & Enable' }}</span>
+                  <span class="relative">{{
+                    hasVaultLockPassword ? 'Update MPIN' : 'Confirm & Enable'
+                  }}</span>
                 </BaseButton>
               </div>
             </form>
@@ -1784,5 +1924,11 @@ function clearLocalPreferences() {
         </div>
       </div>
     </Teleport>
+
+    <LogoutConfirmModal
+      :open="isLogoutModalOpen"
+      @close="isLogoutModalOpen = false"
+      @confirm="confirmSettingsLogout"
+    />
   </div>
 </template>
