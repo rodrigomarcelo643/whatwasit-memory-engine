@@ -14,9 +14,11 @@ import {
   Link2,
   Mic,
   Monitor,
+  Plus,
   Scan,
   Square,
   Upload,
+  Vault,
   X,
 } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -28,11 +30,10 @@ import {
   inferDetailKindFromSpace,
   type MemoryDetailKind,
 } from '@/utils/memoryDetails'
+import type { CaptureMode } from '@/@types/dashboard'
 import { useDesktopCapture } from '@/composables/useDesktopCapture'
 import { useLocalVaultFolder } from '@/composables/useLocalVaultFolder'
 import { useVaultStore } from '@/composables/useVaultStore'
-
-type CaptureMode = 'media' | 'link' | 'voice' | 'text'
 
 const props = defineProps<{
   open: boolean
@@ -77,10 +78,13 @@ let voiceTimer: ReturnType<typeof setInterval> | null = null
 
 // Shared fields
 const title = ref('')
-const category = ref(props.spaces[0] || 'Shopping')
+const category = ref(props.spaces[0] || '')
+const newFirstSpaceName = ref('')
+const firstSpaceError = ref<string | null>(null)
+const hasSpaces = computed(() => props.spaces.length > 0)
 const sourcePlatform = ref('TikTok Screenshot')
 const customPlatform = ref('')
-const detailKind = ref<MemoryDetailKind>(inferDetailKindFromSpace(category.value))
+const detailKind = ref<MemoryDetailKind>(inferDetailKindFromSpace(category.value || 'Personal'))
 const detailKindManual = ref(false)
 const detailValue = ref('')
 const notes = ref('')
@@ -96,7 +100,31 @@ const {
   folderName: localFolderName,
   connectLocalVaultFolder,
 } = useLocalVaultFolder()
-const { isOfflineMode, toggleOfflineMode, memories } = useVaultStore()
+const { isOfflineMode, toggleOfflineMode, memories, addSpace } = useVaultStore()
+
+watch(
+  () => props.spaces,
+  (list) => {
+    if (list.length === 0) {
+      category.value = ''
+    } else if (!category.value || !list.includes(category.value)) {
+      category.value = list[0]!
+    }
+  },
+  { immediate: true, deep: true },
+)
+
+function handleCreateFirstSpace() {
+  firstSpaceError.value = null
+  const name = newFirstSpaceName.value.trim()
+  if (!name) {
+    firstSpaceError.value = 'Enter a name for your first Vault Space.'
+    return
+  }
+  addSpace(name)
+  category.value = name
+  newFirstSpaceName.value = ''
+}
 const isCapturingScreen = ref(false)
 const isConnectingFolder = ref(false)
 
@@ -167,11 +195,13 @@ function resetForm() {
   hasVoiceClip.value = false
   voiceSeconds.value = 0
   title.value = ''
-  category.value = props.spaces[0] || 'Shopping'
+  category.value = props.spaces[0] || ''
+  newFirstSpaceName.value = ''
+  firstSpaceError.value = null
   sourcePlatform.value = 'TikTok Screenshot'
   customPlatform.value = ''
   detailKindManual.value = false
-  detailKind.value = inferDetailKindFromSpace(category.value)
+  detailKind.value = inferDetailKindFromSpace(category.value || 'Personal')
   detailValue.value = ''
   notes.value = ''
 }
@@ -325,6 +355,11 @@ function formatSeconds(sec: number) {
 }
 
 function handleSubmit() {
+  if (!hasSpaces.value || !category.value.trim()) {
+    firstSpaceError.value = 'Create a Vault Space first before saving a memory.'
+    return
+  }
+
   const resolvedTitle =
     title.value.trim() ||
     (mode.value === 'link' && linkUrl.value.trim()
@@ -353,7 +388,7 @@ function handleSubmit() {
 
   emit('save', {
     title: resolvedTitle,
-    category: category.value || 'Personal',
+    category: category.value.trim(),
     source: sourceMap[mode.value],
     price: detailKind.value !== 'location' && trimmedDetail ? trimmedDetail : undefined,
     detailKind: detailKind.value !== 'location' && trimmedDetail ? detailKind.value : undefined,
@@ -407,6 +442,50 @@ function handleSubmit() {
             Capture from gallery, camera, clipboard screenshot, link, or voice.
           </p>
 
+          <!-- Required Gate: Create a Vault Space first when user has 0 Vault Spaces -->
+          <div
+            v-if="!hasSpaces"
+            class="mt-6 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-6 text-center"
+          >
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-deep to-brand-purple text-white shadow-sm">
+              <Vault class="h-6 w-6" />
+            </div>
+            <h3 class="font-display mt-3.5 text-base font-extrabold text-slate-950">
+              Create a Vault Space first
+            </h3>
+            <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">
+              You don't have any Vault Spaces yet. Create your first Vault (e.g. Personal, Receipts, Work, Recipes) before adding memories.
+            </p>
+
+            <div
+              v-if="firstSpaceError"
+              role="alert"
+              class="mx-auto mt-3 max-w-sm rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700"
+            >
+              {{ firstSpaceError }}
+            </div>
+
+            <form
+              class="mx-auto mt-5 flex max-w-md flex-col gap-3 sm:flex-row sm:items-end"
+              @submit.prevent="handleCreateFirstSpace"
+            >
+              <div class="flex-1 text-left">
+                <BaseInput
+                  id="first-vault-space-name"
+                  v-model="newFirstSpaceName"
+                  label="Vault Space Name"
+                  :icon="Plus"
+                  required
+                />
+              </div>
+              <BaseButton type="submit" variant="primary" size="md" sheen class="shrink-0">
+                <Plus class="relative h-4 w-4" />
+                <span class="relative">Create Vault</span>
+              </BaseButton>
+            </form>
+          </div>
+
+          <template v-else>
           <!-- 1. Universal Capture Source Switcher (FIRST!) -->
           <div class="mt-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-slate-100/90 p-1">
             <button
@@ -714,6 +793,7 @@ function handleSubmit() {
               <span class="relative">Save to Memory Vault</span>
             </BaseButton>
           </form>
+          </template>
         </div>
       </div>
     </div>
