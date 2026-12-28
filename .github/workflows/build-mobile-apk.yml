@@ -15,9 +15,8 @@ on:
     branches:
       - production
       - main
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/build-mobile-apk.yml'
+    tags:
+      - 'mobile-v*'
 
 permissions:
   contents: write
