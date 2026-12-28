@@ -1,0 +1,146 @@
+name: CI Tests (Desktop & Mobile)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - production
+      - 'production/**'
+      - 'feat/**'
+      - 'feature/**'
+      - 'fix/**'
+      - 'mobile/**'
+      - 'desktop/**'
+      - 'dev'
+      - 'develop'
+  pull_request:
+    branches:
+      - production
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-web-desktop:
+    name: Test Web, Desktop & Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup PHP 8.2 (for Pure PHP syntax checks)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: none
+
+      - name: Install web/desktop dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check web & desktop frontend
+        run: pnpm run type-check
+
+      - name: Verify Electron main & preload scripts
+        run: |
+          node --check electron/main.cjs
+          node --check electron/preload.cjs
+
+      - name: Verify production Vite build (Desktop renderer)
+        run: pnpm run build
+        env:
+          VITE_BASE_URL: ./
+
+      - name: Lint Pure PHP backend & isolated Admin backend
+        run: |
+          find backend -name "*.php" -print0 | xargs -0 -n1 php -l
+
+  test-mobile-app:
+    name: Test Mobile App (Expo Router + NativeWind)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+
+      - name: Install mobile dependencies
+        run: pnpm --dir mobile install --frozen-lockfile
+
+      - name: Type-check mobile app
+        run: pnpm --dir mobile exec tsc --noEmit
+
+      - name: Verify Android Expo Router + NativeWind Metro bundle
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          pnpm --dir mobile exec expo export --platform android --output-dir .expo-ci-dist
+          rm -rf mobile/.expo-ci-dist
+
+  owner-approval-gate:
+    name: Main Owner Approval Before Merge
+    needs: [test-web-desktop, test-mobile-app]
+    if: github.event_name == 'pull_request' || github.event_name == 'pull_request_review'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify approval from repository owner (${{ github.repository_owner }})
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = context.payload.pull_request?.number;
+            const owner = context.repo.owner;
+            if (!prNumber) {
+              core.info('No pull request context; skipping owner review check.');
+              return;
+            }
+
+            const { data: reviews } = await github.rest.pulls.listReviews({
+              owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            // Check latest review state from the main repository owner
+            const ownerReviews = reviews.filter(
+              (r) => r.user && r.user.login.toLowerCase() === owner.toLowerCase()
+            );
+            const latestOwnerReview = ownerReviews[ownerReviews.length - 1];
+
+            if (latestOwnerReview && latestOwnerReview.state === 'APPROVED') {
+              core.info(`Approved by main owner @${owner}. Ready to merge into production.`);
+              return;
+            }
+
+            core.setFailed(
+              `Merge blocked: Pull Request #${prNumber} requires explicit approval from the main owner (@${owner}) before merging into production.`
+            );
