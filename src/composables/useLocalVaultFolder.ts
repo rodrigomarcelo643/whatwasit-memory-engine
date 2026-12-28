@@ -146,8 +146,11 @@ async function hydrateSavedFolder() {
 
 // ==================== File Helpers ====================
 function sanitizeFileName(raw: string, fallback = 'Untitled'): string {
-  const cleaned = raw
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
+  const withoutControl = Array.from(raw)
+    .map((ch) => (ch.charCodeAt(0) < 32 ? ' ' : ch))
+    .join('')
+  const cleaned = withoutControl
+    .replace(/[<>:"/\\|?*]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80)
