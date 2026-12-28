@@ -222,12 +222,14 @@ const passwordChecks = computed(() => [
   { id: 'length', label: 'At least 8 characters', passed: password.value.length >= 8 },
   { id: 'upper', label: '1 uppercase letter (A-Z)', passed: /[A-Z]/.test(password.value) },
   { id: 'lower', label: '1 lowercase letter (a-z)', passed: /[a-z]/.test(password.value) },
-  { id: 'special', label: '1 special character (!@#$...)', passed: /[^A-Za-z0-9]/.test(password.value) },
+  {
+    id: 'special',
+    label: '1 special character (!@#$...)',
+    passed: /[^A-Za-z0-9]/.test(password.value),
+  },
 ])
 
-const passedCheckCount = computed(
-  () => passwordChecks.value.filter((c) => c.passed).length,
-)
+const passedCheckCount = computed(() => passwordChecks.value.filter((c) => c.passed).length)
 
 const isPasswordValid = computed(() => passedCheckCount.value === passwordChecks.value.length)
 
@@ -243,9 +245,12 @@ const passwordsMatch = computed(
 
 const passwordStrength = computed(() => {
   if (!password.value) return { label: '', barClass: 'bg-slate-200', textClass: 'text-slate-400' }
-  if (passedCheckCount.value <= 1) return { label: 'Weak', barClass: 'bg-rose-500', textClass: 'text-rose-600' }
-  if (passedCheckCount.value === 2) return { label: 'Fair', barClass: 'bg-amber-500', textClass: 'text-amber-600' }
-  if (passedCheckCount.value === 3) return { label: 'Good', barClass: 'bg-blue-500', textClass: 'text-brand-blue' }
+  if (passedCheckCount.value <= 1)
+    return { label: 'Weak', barClass: 'bg-rose-500', textClass: 'text-rose-600' }
+  if (passedCheckCount.value === 2)
+    return { label: 'Fair', barClass: 'bg-amber-500', textClass: 'text-amber-600' }
+  if (passedCheckCount.value === 3)
+    return { label: 'Good', barClass: 'bg-blue-500', textClass: 'text-brand-blue' }
   return { label: 'Strong', barClass: 'bg-emerald-500', textClass: 'text-emerald-600' }
 })
 
@@ -265,17 +270,83 @@ const resurfacingFrequency = ref<'daily' | 'weekly' | 'biweekly' | 'off'>('weekl
 
 // Step 3: Expandable Best Picks Categories for Dashboard
 const availableCategories = ref<CategoryPick[]>([
-  { id: 'shopping', name: 'Shopping', hint: 'Shoes, gear & prices', icon: ShoppingBag, iconBg: 'bg-blue-50 text-brand-deep' },
-  { id: 'places', name: 'Places', hint: 'Spots to visit', icon: MapPin, iconBg: 'bg-amber-50 text-amber-700' },
-  { id: 'learning', name: 'Learning', hint: 'Tutorials & guides', icon: BookOpen, iconBg: 'bg-violet-50 text-violet-700' },
-  { id: 'food', name: 'Food', hint: 'Restaurants & cafes', icon: Utensils, iconBg: 'bg-orange-50 text-orange-700' },
-  { id: 'ideas', name: 'Ideas', hint: 'Quick thoughts', icon: Lightbulb, iconBg: 'bg-yellow-50 text-amber-600' },
-  { id: 'entertainment', name: 'Entertainment', hint: 'Movies & shows', icon: Film, iconBg: 'bg-rose-50 text-rose-600' },
-  { id: 'important', name: 'Important Info', hint: 'Docs & numbers', icon: Info, iconBg: 'bg-sky-50 text-sky-700' },
-  { id: 'personal', name: 'Personal', hint: 'Private notes', icon: Heart, iconBg: 'bg-pink-50 text-pink-600' },
-  { id: 'fitness', name: 'Fitness', hint: 'Workouts & routines', icon: Dumbbell, iconBg: 'bg-emerald-50 text-emerald-700' },
-  { id: 'diy', name: 'Home DIY', hint: 'Room & desk inspo', icon: Hammer, iconBg: 'bg-slate-100 text-slate-700' },
-  { id: 'gifts', name: 'Gift Ideas', hint: 'For friends & family', icon: Gift, iconBg: 'bg-purple-50 text-purple-700' },
+  {
+    id: 'shopping',
+    name: 'Shopping',
+    hint: 'Shoes, gear & prices',
+    icon: ShoppingBag,
+    iconBg: 'bg-blue-50 text-brand-deep',
+  },
+  {
+    id: 'places',
+    name: 'Places',
+    hint: 'Spots to visit',
+    icon: MapPin,
+    iconBg: 'bg-amber-50 text-amber-700',
+  },
+  {
+    id: 'learning',
+    name: 'Learning',
+    hint: 'Tutorials & guides',
+    icon: BookOpen,
+    iconBg: 'bg-violet-50 text-violet-700',
+  },
+  {
+    id: 'food',
+    name: 'Food',
+    hint: 'Restaurants & cafes',
+    icon: Utensils,
+    iconBg: 'bg-orange-50 text-orange-700',
+  },
+  {
+    id: 'ideas',
+    name: 'Ideas',
+    hint: 'Quick thoughts',
+    icon: Lightbulb,
+    iconBg: 'bg-yellow-50 text-amber-600',
+  },
+  {
+    id: 'entertainment',
+    name: 'Entertainment',
+    hint: 'Movies & shows',
+    icon: Film,
+    iconBg: 'bg-rose-50 text-rose-600',
+  },
+  {
+    id: 'important',
+    name: 'Important Info',
+    hint: 'Docs & numbers',
+    icon: Info,
+    iconBg: 'bg-sky-50 text-sky-700',
+  },
+  {
+    id: 'personal',
+    name: 'Personal',
+    hint: 'Private notes',
+    icon: Heart,
+    iconBg: 'bg-pink-50 text-pink-600',
+  },
+  {
+    id: 'fitness',
+    name: 'Fitness',
+    hint: 'Workouts & routines',
+    icon: Dumbbell,
+    iconBg: 'bg-emerald-50 text-emerald-700',
+  },
+  {
+    id: 'diy',
+    name: 'Home DIY',
+    hint: 'Room & desk inspo',
+    icon: Hammer,
+    iconBg: 'bg-slate-100 text-slate-700',
+  },
+  {
+    id: 'gifts',
+    name: 'Gift Ideas',
+    hint: 'For friends & family',
+    icon: Gift,
+    iconBg: 'bg-purple-50 text-purple-700',
+  },
 ])
 
 const displayInitial = computed(() => {
@@ -330,7 +401,9 @@ const vaultPinError = computed(() => {
 })
 
 const isVaultPinValid = computed(
-  () => !enableVaultPin.value || (/^\d{4}$/.test(vaultPin.value) && vaultPin.value === confirmVaultPin.value),
+  () =>
+    !enableVaultPin.value ||
+    (/^\d{4}$/.test(vaultPin.value) && vaultPin.value === confirmVaultPin.value),
 )
 
 const canPickLocalFolder = computed(() => isElectronApp.value || isBrowserFsSupported.value)
@@ -338,6 +411,7 @@ const isLocalStorageReady = computed(() =>
   canPickLocalFolder.value ? isLocalFolderConnected.value : localBrowserStorageConfirmed.value,
 )
 
+// Changeable text, we will update this based on new plan
 const planCards = [
   {
     id: 'free' as VaultPlanId,
@@ -404,6 +478,8 @@ function openLegal(mode: 'terms' | 'privacy') {
   legalModalMode.value = mode
   legalModalOpen.value = true
 }
+
+// Function to Submit Account Step
 
 function submitAccountStep() {
   stepError.value = null
@@ -524,7 +600,8 @@ async function finishOnboarding() {
     return
   }
   if (enableVaultPin.value && !isVaultPinValid.value) {
-    stepError.value = 'Enter and confirm a matching 4-digit numeric Vault PIN, or turn Vault PIN off.'
+    stepError.value =
+      'Enter and confirm a matching 4-digit numeric Vault PIN, or turn Vault PIN off.'
     return
   }
 
@@ -699,7 +776,8 @@ async function handleResendVerificationCode() {
 
 function enterDashboardWithVault() {
   if (USE_BACKEND && !isEmailVerified.value) {
-    verificationError.value = 'Please verify your real email address first before opening your vault.'
+    verificationError.value =
+      'Please verify your real email address first before opening your vault.'
     return
   }
 
@@ -737,7 +815,11 @@ function handleModalSignIn(account: string) {
 <template>
   <AuthPageSkeleton v-if="isPageSkeleton" variant="signup" />
 
-  <div v-else ref="pageShellRef" class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900">
+  <div
+    v-else
+    ref="pageShellRef"
+    class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900"
+  >
     <!-- Ambient background glow -->
     <div
       aria-hidden="true"
@@ -745,11 +827,20 @@ function handleModalSignIn(account: string) {
     />
 
     <!-- Responsive Public Onboarding Header -->
-    <header class="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-xl supports-[backdrop-filter]:bg-white/75">
-      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:h-18 sm:px-6">
+    <header
+      class="sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 backdrop-blur-xl supports-[backdrop-filter]:bg-white/75"
+    >
+      <div
+        class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:h-18 sm:px-6"
+      >
         <!-- Left: Back to Home -->
         <div class="flex shrink-0 items-center justify-start">
-          <BaseButton variant="ghost" size="sm" class="shrink-0 whitespace-nowrap !px-2 sm:!px-3" @click="router.push('/')">
+          <BaseButton
+            variant="ghost"
+            size="sm"
+            class="shrink-0 whitespace-nowrap !px-2 sm:!px-3"
+            @click="router.push('/')"
+          >
             <ArrowLeft class="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
             <span class="hidden sm:inline">Back to Home</span>
           </BaseButton>
@@ -767,8 +858,15 @@ function handleModalSignIn(account: string) {
           <span class="hidden text-xs font-medium text-slate-500 md:inline">
             Already have an account?
           </span>
-          <BaseButton variant="secondary" size="sm" class="shrink-0 whitespace-nowrap" @click="isSignInOpen = true">
-            <UserRound class="h-3.5 w-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-brand-indigo" />
+          <BaseButton
+            variant="secondary"
+            size="sm"
+            class="shrink-0 whitespace-nowrap"
+            @click="isSignInOpen = true"
+          >
+            <UserRound
+              class="h-3.5 w-3.5 shrink-0 text-slate-400 transition-colors group-hover:text-brand-indigo"
+            />
             <span>Sign In</span>
           </BaseButton>
         </div>
@@ -776,7 +874,9 @@ function handleModalSignIn(account: string) {
     </header>
 
     <!-- Main Centered Onboarding Flow (Wider, borderless) -->
-    <main class="relative z-10 mx-auto w-full max-w-3xl overflow-x-hidden px-4 py-6 sm:px-6 sm:py-14">
+    <main
+      class="relative z-10 mx-auto w-full max-w-3xl overflow-x-hidden px-4 py-6 sm:px-6 sm:py-14"
+    >
       <div>
         <div class="py-1 sm:py-4">
           <!-- Stepper (Steps 1-4 — crisp circles & active label on mobile, full labels on sm+) -->
@@ -827,7 +927,9 @@ function handleModalSignIn(account: string) {
 
             <!-- ==================== STEP 1: CREATE ACCOUNT ==================== -->
             <div v-if="currentStep === 1">
-              <h1 class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+              <h1
+                class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
+              >
                 {{ isGoogleOnboarding ? 'Complete your Google sign up' : 'Create your account' }}
               </h1>
               <p class="mt-1 text-sm text-slate-500">
@@ -868,7 +970,9 @@ function handleModalSignIn(account: string) {
                         Verified by Google
                       </span>
                     </div>
-                    <p class="text-xs font-medium text-slate-600">{{ pendingGoogleSignup.email }}</p>
+                    <p class="text-xs font-medium text-slate-600">
+                      {{ pendingGoogleSignup.email }}
+                    </p>
                   </div>
                 </div>
 
@@ -913,7 +1017,9 @@ function handleModalSignIn(account: string) {
 
                 <div class="mt-5 flex items-center gap-3">
                   <span class="h-px flex-1 bg-slate-200/80" />
-                  <span class="text-[11px] font-semibold text-slate-400">or sign up with email</span>
+                  <span class="text-[11px] font-semibold text-slate-400"
+                    >or sign up with email</span
+                  >
                   <span class="h-px flex-1 bg-slate-200/80" />
                 </div>
               </div>
@@ -1008,7 +1114,9 @@ function handleModalSignIn(account: string) {
 
                 <!-- Terms & Privacy Agreement -->
                 <div class="pt-1">
-                  <label class="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-600 select-none">
+                  <label
+                    class="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-600 select-none"
+                  >
                     <input
                       v-model="agreedToTerms"
                       type="checkbox"
@@ -1038,7 +1146,9 @@ function handleModalSignIn(account: string) {
 
                 <BaseButton type="submit" variant="primary" size="lg" full-width sheen>
                   <span class="relative">Continue</span>
-                  <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight
+                    class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  />
                 </BaseButton>
               </form>
             </div>
@@ -1052,7 +1162,9 @@ function handleModalSignIn(account: string) {
                   {{ displayInitial }}
                 </div>
                 <div class="min-w-0 flex-1">
-                  <h1 class="font-display break-words text-xl font-extrabold tracking-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">
+                  <h1
+                    class="font-display break-words text-xl font-extrabold tracking-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl"
+                  >
                     {{ displayName.trim() ? `Hi, ${displayName.trim()}!` : 'Quick setup details' }}
                   </h1>
                   <p class="mt-0.5 text-sm text-slate-500">
@@ -1137,7 +1249,9 @@ function handleModalSignIn(account: string) {
 
                 <!-- Resurfacing Frequency -->
                 <div>
-                  <span class="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-500 uppercase">
+                  <span
+                    class="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-500 uppercase"
+                  >
                     <BellRing class="h-3.5 w-3.5 text-brand-indigo" />
                     Memory Resurfacing Reminders
                   </span>
@@ -1181,7 +1295,9 @@ function handleModalSignIn(account: string) {
 
                   <BaseButton type="submit" variant="primary" size="md" sheen>
                     <span class="relative">Pick Categories</span>
-                    <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                    <ArrowRight
+                      class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                    />
                   </BaseButton>
                 </div>
               </form>
@@ -1191,7 +1307,9 @@ function handleModalSignIn(account: string) {
             <div v-else-if="currentStep === 3">
               <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h1 class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                  <h1
+                    class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
+                  >
                     Choose your Best Picks
                   </h1>
                   <p class="mt-1 text-sm text-slate-500">
@@ -1279,12 +1397,19 @@ function handleModalSignIn(account: string) {
                   :icon="Plus"
                   @enter.prevent="addCustomCategory"
                 />
-                <BaseButton variant="secondary" size="md" class="shrink-0" @click="addCustomCategory">
+                <BaseButton
+                  variant="secondary"
+                  size="md"
+                  class="shrink-0"
+                  @click="addCustomCategory"
+                >
                   Add
                 </BaseButton>
               </div>
 
-              <div class="mt-8 flex items-center justify-between gap-3 border-t border-slate-200/70 pt-5">
+              <div
+                class="mt-8 flex items-center justify-between gap-3 border-t border-slate-200/70 pt-5"
+              >
                 <BaseButton variant="secondary" size="md" @click="currentStep = 2">
                   <ArrowLeft class="h-4 w-4" />
                   <span>Back</span>
@@ -1292,7 +1417,9 @@ function handleModalSignIn(account: string) {
 
                 <BaseButton variant="primary" size="md" sheen @click="proceedToStorageStep">
                   <span class="relative">Storage &amp; Plan</span>
-                  <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight
+                    class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  />
                 </BaseButton>
               </div>
             </div>
@@ -1300,11 +1427,14 @@ function handleModalSignIn(account: string) {
             <!-- ==================== STEP 4: STORAGE, CLOUD SYNC & PLAN ==================== -->
             <div v-else-if="currentStep === 4" class="space-y-6">
               <div>
-                <h1 class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                <h1
+                  class="font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
+                >
                   Connect storage &amp; pick a plan
                 </h1>
                 <p class="mt-1 text-sm text-slate-500">
-                  Link your local files first so your Vault works offline right away. Cloud sync is optional.
+                  Link your local files first so your Vault works offline right away. Cloud sync is
+                  optional.
                 </p>
               </div>
 
@@ -1370,7 +1500,10 @@ function handleModalSignIn(account: string) {
                 </div>
 
                 <!-- Folder Picker Actions (Electron / Chromium) -->
-                <div v-else-if="canPickLocalFolder" class="mt-4 flex flex-wrap items-center gap-2.5">
+                <div
+                  v-else-if="canPickLocalFolder"
+                  class="mt-4 flex flex-wrap items-center gap-2.5"
+                >
                   <BaseButton
                     v-if="isElectronApp"
                     variant="primary"
@@ -1388,7 +1521,9 @@ function handleModalSignIn(account: string) {
                     @click="handlePickLocalFolder"
                   >
                     <FolderSync class="h-3.5 w-3.5" />
-                    <span>{{ isElectronApp ? 'Choose Another Folder' : 'Connect Local Folder' }}</span>
+                    <span>{{
+                      isElectronApp ? 'Choose Another Folder' : 'Connect Local Folder'
+                    }}</span>
                   </BaseButton>
                 </div>
 
@@ -1405,10 +1540,7 @@ function handleModalSignIn(account: string) {
                   <span>Use on-device browser local storage (offline-first)</span>
                 </label>
 
-                <p
-                  v-if="organizerError"
-                  class="mt-2.5 text-xs font-semibold text-amber-700"
-                >
+                <p v-if="organizerError" class="mt-2.5 text-xs font-semibold text-amber-700">
                   {{ organizerError }}
                 </p>
               </section>
@@ -1426,9 +1558,7 @@ function handleModalSignIn(account: string) {
                   <span
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors"
                     :class="
-                      enableCloudSync
-                        ? 'bg-brand-indigo text-white'
-                        : 'bg-slate-100 text-slate-500'
+                      enableCloudSync ? 'bg-brand-indigo text-white' : 'bg-slate-100 text-slate-500'
                     "
                   >
                     <Cloud v-if="enableCloudSync" class="h-5 w-5" />
@@ -1437,7 +1567,9 @@ function handleModalSignIn(account: string) {
                   <div>
                     <div class="flex items-center gap-2">
                       <h2 class="text-sm font-extrabold text-slate-950">Cloud Sync</h2>
-                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      <span
+                        class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"
+                      >
                         Optional
                       </span>
                     </div>
@@ -1492,7 +1624,9 @@ function handleModalSignIn(account: string) {
                     <div>
                       <div class="flex items-center gap-2">
                         <h2 class="text-sm font-extrabold text-slate-950">Vault MPIN Lock</h2>
-                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        <span
+                          class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"
+                        >
                           Optional
                         </span>
                       </div>
@@ -1522,7 +1656,10 @@ function handleModalSignIn(account: string) {
                   </button>
                 </div>
 
-                <div v-if="enableVaultPin" class="mt-4 grid gap-4 border-t border-indigo-200/60 pt-4 sm:grid-cols-2">
+                <div
+                  v-if="enableVaultPin"
+                  class="mt-4 grid gap-4 border-t border-indigo-200/60 pt-4 sm:grid-cols-2"
+                >
                   <BaseInput
                     id="onboarding-vault-pin"
                     v-model="vaultPin"
@@ -1562,7 +1699,9 @@ function handleModalSignIn(account: string) {
                   <span class="text-xs font-bold tracking-wide text-slate-500 uppercase">
                     Choose Your Plan
                   </span>
-                  <span class="text-[11px] font-medium text-slate-400">Change anytime in Settings</span>
+                  <span class="text-[11px] font-medium text-slate-400"
+                    >Change anytime in Settings</span
+                  >
                 </div>
 
                 <div class="mt-3 grid gap-3 sm:grid-cols-3">
@@ -1623,7 +1762,9 @@ function handleModalSignIn(account: string) {
                 </div>
               </section>
 
-              <div class="flex items-center justify-between gap-3 border-t border-slate-200/70 pt-5">
+              <div
+                class="flex items-center justify-between gap-3 border-t border-slate-200/70 pt-5"
+              >
                 <BaseButton variant="secondary" size="md" @click="currentStep = 3">
                   <ArrowLeft class="h-4 w-4" />
                   <span>Back</span>
@@ -1636,7 +1777,9 @@ function handleModalSignIn(account: string) {
                   :loading="isRegistering"
                   @click="finishOnboarding"
                 >
-                  <span class="relative">{{ isRegistering ? 'Creating Vault...' : 'Finish Setup' }}</span>
+                  <span class="relative">{{
+                    isRegistering ? 'Creating Vault...' : 'Finish Setup'
+                  }}</span>
                   <ArrowRight
                     v-if="!isRegistering"
                     class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
@@ -1649,20 +1792,26 @@ function handleModalSignIn(account: string) {
             <div v-else class="py-4 text-center">
               <!-- Email Verification Gate (required before accessing dashboard) -->
               <template v-if="!isEmailVerified">
-                <div class="mx-auto max-w-md rounded-3xl border border-slate-200/85 bg-white p-6 shadow-[0_22px_55px_-24px_rgba(15,23,42,0.15)] sm:p-8">
+                <div
+                  class="mx-auto max-w-md rounded-3xl border border-slate-200/85 bg-white p-6 shadow-[0_22px_55px_-24px_rgba(15,23,42,0.15)] sm:p-8"
+                >
                   <div
                     class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-brand-indigo ring-1 ring-indigo-200/80"
                   >
                     <Mail class="h-7 w-7" />
                   </div>
 
-                  <h1 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                  <h1
+                    class="font-display mt-4 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl"
+                  >
                     Authorize your email
                   </h1>
                   <p class="mt-1.5 text-xs leading-relaxed text-slate-500 sm:text-sm">
                     Enter the 6-digit verification code sent to
                   </p>
-                  <p class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-50 px-3.5 py-1 text-xs font-bold text-slate-800">
+                  <p
+                    class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-50 px-3.5 py-1 text-xs font-bold text-slate-800"
+                  >
                     <span class="truncate">{{ email }}</span>
                   </p>
 
@@ -1680,18 +1829,14 @@ function handleModalSignIn(account: string) {
                     {{ resendInfo }}
                   </div>
 
-                  <form
-                    class="mt-6 space-y-5"
-                    @submit.prevent="handleVerifyEmailCode"
-                  >
+                  <form class="mt-6 space-y-5" @submit.prevent="handleVerifyEmailCode">
                     <div>
-                      <label class="mb-2.5 block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+                      <label
+                        class="mb-2.5 block text-[11px] font-bold tracking-wider text-slate-400 uppercase"
+                      >
                         6-Digit Verification Code
                       </label>
-                      <div
-                        class="grid grid-cols-6 gap-2 sm:gap-2.5"
-                        @paste="handleVerifyOtpPaste"
-                      >
+                      <div class="grid grid-cols-6 gap-2 sm:gap-2.5" @paste="handleVerifyOtpPaste">
                         <input
                           v-for="(_, idx) in verifyOtpDigits"
                           :key="`verify-otp-${idx}`"
@@ -1725,7 +1870,9 @@ function handleModalSignIn(account: string) {
                     </BaseButton>
                   </form>
 
-                  <div class="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-slate-100 pt-4 text-xs">
+                  <div
+                    class="mt-5 flex flex-wrap items-center justify-center gap-3 border-t border-slate-100 pt-4 text-xs"
+                  >
                     <button
                       type="button"
                       :disabled="isResendingCode || resendCooldown > 0"
@@ -1737,7 +1884,10 @@ function handleModalSignIn(account: string) {
                       "
                       @click="handleResendVerificationCode"
                     >
-                      <Loader2 v-if="isResendingCode" class="h-3.5 w-3.5 animate-spin text-brand-indigo" />
+                      <Loader2
+                        v-if="isResendingCode"
+                        class="h-3.5 w-3.5 animate-spin text-brand-indigo"
+                      />
                       <span v-if="isResendingCode">Sending code...</span>
                       <span v-else-if="resendCooldown > 0">Resend in {{ resendCooldown }}s</span>
                       <span v-else>Resend code</span>
@@ -1762,70 +1912,92 @@ function handleModalSignIn(account: string) {
                   <CheckCircle2 class="h-7 w-7" />
                 </div>
 
-                <h1 class="font-display mt-4 break-words text-2xl font-extrabold tracking-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">
+                <h1
+                  class="font-display mt-4 break-words text-2xl font-extrabold tracking-tight text-slate-950 [overflow-wrap:anywhere] sm:text-3xl"
+                >
                   You're all set, <span class="brand-gradient-text">{{ displayName }}</span>!
                 </h1>
                 <p class="mx-auto mt-1.5 max-w-md text-sm text-slate-500">
                   Your email is verified and your Memory Vault is unlocked and ready.
                 </p>
 
-              <div class="mt-6 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-5 text-left">
-                <div class="grid grid-cols-2 gap-2.5 text-xs text-slate-500 sm:grid-cols-5">
-                  <div>
-                    <span class="block text-[10px] font-bold uppercase text-slate-400">Device</span>
-                    <strong class="text-slate-800 uppercase">{{ primaryDevice }}</strong>
+                <div
+                  class="mt-6 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-5 text-left"
+                >
+                  <div class="grid grid-cols-2 gap-2.5 text-xs text-slate-500 sm:grid-cols-5">
+                    <div>
+                      <span class="block text-[10px] font-bold uppercase text-slate-400"
+                        >Device</span
+                      >
+                      <strong class="text-slate-800 uppercase">{{ primaryDevice }}</strong>
+                    </div>
+                    <div>
+                      <span class="block text-[10px] font-bold uppercase text-slate-400"
+                        >Local Files</span
+                      >
+                      <strong class="block truncate text-emerald-700">{{
+                        localFolderLabel || 'Local Storage'
+                      }}</strong>
+                    </div>
+                    <div>
+                      <span class="block text-[10px] font-bold uppercase text-slate-400"
+                        >Cloud Sync</span
+                      >
+                      <strong class="text-slate-800">{{
+                        enableCloudSync ? 'Enabled' : 'Local Only'
+                      }}</strong>
+                    </div>
+                    <div>
+                      <span class="block text-[10px] font-bold uppercase text-slate-400"
+                        >Vault PIN</span
+                      >
+                      <strong class="text-slate-800">{{
+                        enableVaultPin ? '4-Digit PIN' : 'Off'
+                      }}</strong>
+                    </div>
+                    <div>
+                      <span class="block text-[10px] font-bold uppercase text-slate-400">Plan</span>
+                      <strong class="text-brand-deep">{{
+                        VAULT_PLANS[selectedPlanId].name
+                      }}</strong>
+                    </div>
                   </div>
-                  <div>
-                    <span class="block text-[10px] font-bold uppercase text-slate-400">Local Files</span>
-                    <strong class="block truncate text-emerald-700">{{ localFolderLabel || 'Local Storage' }}</strong>
-                  </div>
-                  <div>
-                    <span class="block text-[10px] font-bold uppercase text-slate-400">Cloud Sync</span>
-                    <strong class="text-slate-800">{{ enableCloudSync ? 'Enabled' : 'Local Only' }}</strong>
-                  </div>
-                  <div>
-                    <span class="block text-[10px] font-bold uppercase text-slate-400">Vault PIN</span>
-                    <strong class="text-slate-800">{{ enableVaultPin ? '4-Digit PIN' : 'Off' }}</strong>
-                  </div>
-                  <div>
-                    <span class="block text-[10px] font-bold uppercase text-slate-400">Plan</span>
-                    <strong class="text-brand-deep">{{ VAULT_PLANS[selectedPlanId].name }}</strong>
+
+                  <p class="mt-4 text-xs font-bold tracking-wide text-slate-400 uppercase">
+                    Your Dashboard Best Picks
+                  </p>
+                  <div class="mt-2.5 flex flex-wrap gap-2">
+                    <span
+                      v-for="cat in selectedCategories"
+                      :key="cat.id"
+                      class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white px-3 py-1 text-xs font-semibold text-brand-deep shadow-2xs"
+                    >
+                      <component :is="cat.icon" class="h-3.5 w-3.5 text-brand-indigo" />
+                      {{ cat.name }}
+                    </span>
                   </div>
                 </div>
 
-                <p class="mt-4 text-xs font-bold tracking-wide text-slate-400 uppercase">
-                  Your Dashboard Best Picks
-                </p>
-                <div class="mt-2.5 flex flex-wrap gap-2">
-                  <span
-                    v-for="cat in selectedCategories"
-                    :key="cat.id"
-                    class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white px-3 py-1 text-xs font-semibold text-brand-deep shadow-2xs"
-                  >
-                    <component :is="cat.icon" class="h-3.5 w-3.5 text-brand-indigo" />
-                    {{ cat.name }}
-                  </span>
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <BaseButton variant="secondary" size="md" @click="currentStep = 3">
+                    Edit Best Picks
+                  </BaseButton>
+                  <BaseButton variant="secondary" size="md" @click="currentStep = 4">
+                    Edit Storage &amp; Plan
+                  </BaseButton>
+                  <BaseButton variant="primary" size="md" sheen @click="enterDashboardWithVault">
+                    <span class="relative">
+                      {{
+                        selectedPlanId !== 'free'
+                          ? `Proceed to Checkout (${VAULT_PLANS[selectedPlanId].name})`
+                          : 'Open My Dashboard'
+                      }}
+                    </span>
+                    <ArrowRight
+                      class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </BaseButton>
                 </div>
-              </div>
-
-              <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <BaseButton variant="secondary" size="md" @click="currentStep = 3">
-                  Edit Best Picks
-                </BaseButton>
-                <BaseButton variant="secondary" size="md" @click="currentStep = 4">
-                  Edit Storage &amp; Plan
-                </BaseButton>
-                <BaseButton variant="primary" size="md" sheen @click="enterDashboardWithVault">
-                  <span class="relative">
-                    {{
-                      selectedPlanId !== 'free'
-                        ? `Proceed to Checkout (${VAULT_PLANS[selectedPlanId].name})`
-                        : 'Open My Dashboard'
-                    }}
-                  </span>
-                  <ArrowRight class="relative h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </BaseButton>
-              </div>
               </template>
             </div>
           </div>
@@ -1840,10 +2012,6 @@ function handleModalSignIn(account: string) {
       @signed-in="handleModalSignIn"
       @switch-to-signup="isSignInOpen = false"
     />
-    <LegalModal
-      :open="legalModalOpen"
-      :mode="legalModalMode"
-      @close="legalModalOpen = false"
-    />
+    <LegalModal :open="legalModalOpen" :mode="legalModalMode" @close="legalModalOpen = false" />
   </div>
 </template>
