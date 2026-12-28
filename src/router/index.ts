@@ -17,8 +17,19 @@ import VaultBookView from '@/pages/dashboard/VaultBookView.vue'
 import LocalFilesMonitorView from '@/pages/dashboard/LocalFilesMonitorView.vue'
 import ComputerExplorerView from '@/pages/dashboard/ComputerExplorerView.vue'
 import VaultAiView from '@/pages/dashboard/VaultAiView.vue'
+import AdminLoginPage from '@/pages/admin/AdminLoginPage.vue'
+import AdminLayout from '@/pages/admin/AdminLayout.vue'
+import AdminAnalyticsView from '@/pages/admin/AdminAnalyticsView.vue'
+import AdminUsersView from '@/pages/admin/AdminUsersView.vue'
+import AdminVaultsView from '@/pages/admin/AdminVaultsView.vue'
+import AdminPricingView from '@/pages/admin/AdminPricingView.vue'
+import AdminFeedSharingView from '@/pages/admin/AdminFeedSharingView.vue'
+import AdminSecurityLogsView from '@/pages/admin/AdminSecurityLogsView.vue'
+import AdminPoliciesView from '@/pages/admin/AdminPoliciesView.vue'
+import AdminAdminsView from '@/pages/admin/AdminAdminsView.vue'
 import { isGuestModeActive } from '@/composables/useVaultStore'
 import { api, getAuthToken, setAuthToken, USE_BACKEND } from '@/services/api'
+import { adminApi, getAdminToken, setAdminToken } from '@/services/adminApi'
 
 const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:'
 
@@ -133,6 +144,65 @@ const router = createRouter({
       ],
     },
     {
+      path: '/admin/v1/login',
+      name: 'admin-login',
+      component: AdminLoginPage,
+    },
+    {
+      path: '/admin/v1',
+      component: AdminLayout,
+      children: [
+        {
+          path: '',
+          name: 'admin-analytics',
+          component: AdminAnalyticsView,
+        },
+        {
+          path: 'analytics',
+          redirect: '/admin/v1',
+        },
+        {
+          path: 'docs',
+          redirect: '/admin/v1',
+        },
+        {
+          path: 'users',
+          name: 'admin-users',
+          component: AdminUsersView,
+        },
+        {
+          path: 'vaults',
+          name: 'admin-vaults',
+          component: AdminVaultsView,
+        },
+        {
+          path: 'feed-sharing',
+          name: 'admin-feed-sharing',
+          component: AdminFeedSharingView,
+        },
+        {
+          path: 'security',
+          name: 'admin-security',
+          component: AdminSecurityLogsView,
+        },
+        {
+          path: 'pricing',
+          name: 'admin-pricing',
+          component: AdminPricingView,
+        },
+        {
+          path: 'policies',
+          name: 'admin-policies',
+          component: AdminPoliciesView,
+        },
+        {
+          path: 'admins',
+          name: 'admin-admins',
+          component: AdminAdminsView,
+        },
+      ],
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/',
     },
@@ -147,9 +217,91 @@ const router = createRouter({
 })
 
 let verifiedSessionToken: string | null = null
+let verifiedAdminToken: string | null = null
 
-// Gate all /dashboard routes: allow verified signed-in accounts OR offline-first Guest Mode
+async function hasActiveAdminSession(): Promise<boolean> {
+  const token = getAdminToken()
+  if (!token) {
+    verifiedAdminToken = null
+    return false
+  }
+  if (verifiedAdminToken === token) {
+    return true
+  }
+  try {
+    await adminApi.me()
+    verifiedAdminToken = token
+    return true
+  } catch {
+    setAdminToken(null)
+    verifiedAdminToken = null
+    return false
+  }
+}
+
+async function hasActiveVerifiedSession(): Promise<boolean> {
+  if (isGuestModeActive()) {
+    return true
+  }
+
+  const token = getAuthToken()
+  if (!token) {
+    verifiedSessionToken = null
+    return false
+  }
+
+  if (!USE_BACKEND) {
+    return true
+  }
+
+  if (verifiedSessionToken === token) {
+    return true
+  }
+
+  try {
+    const res = await api.me()
+    if (!res.user?.emailVerified) {
+      setAuthToken(null)
+      verifiedSessionToken = null
+      return false
+    }
+    verifiedSessionToken = token
+    return true
+  } catch {
+    setAuthToken(null)
+    verifiedSessionToken = null
+    return false
+  }
+}
+
+// Auto-redirect active sessions to /dashboard on reopen, and gate /dashboard & /admin/v1
 router.beforeEach(async (to) => {
+  if (to.path.startsWith('/admin/v1')) {
+    if (to.path === '/admin/v1/login') {
+      if (await hasActiveAdminSession()) {
+        return { path: '/admin/v1' }
+      }
+      return true
+    }
+
+    if (!(await hasActiveAdminSession())) {
+      return { path: '/admin/v1/login' }
+    }
+    return true
+  }
+
+  const isEntryPublicPage =
+    (to.path === '/' && !to.query.home) ||
+    to.path === '/forgot-password' ||
+    (to.path === '/signup' && !to.query.plan && !to.query.redirect)
+
+  if (isEntryPublicPage) {
+    if (await hasActiveVerifiedSession()) {
+      return { path: '/dashboard' }
+    }
+    return true
+  }
+
   if (to.path.startsWith('/dashboard') && USE_BACKEND) {
     if (isGuestModeActive()) {
       return true
