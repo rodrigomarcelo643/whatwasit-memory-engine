@@ -26,6 +26,11 @@ export default defineConfig({
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     },
     proxy: {
+      '/admin-api': {
+        target: process.env.VITE_API_ORIGIN || 'http://localhost',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/admin-api/, '/whatwasit-app/backend/admin/api'),
+      },
       '/api': {
         target: process.env.VITE_API_ORIGIN || 'http://localhost',
         changeOrigin: true,
