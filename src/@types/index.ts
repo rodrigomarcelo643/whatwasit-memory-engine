@@ -1,6 +1,7 @@
 export * from './api'
 export * from './vault'
 export * from './files'
+export * from './admin'
 export * from './ai'
 export * from './desktop'
 export * from './ui'
