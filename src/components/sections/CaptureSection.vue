@@ -4,7 +4,6 @@ import {
   Camera,
   CheckCircle2,
   ClipboardPaste,
-  FileText,
   FolderSync,
   Globe,
   HardDrive,
@@ -22,46 +21,69 @@ const captureTypes = [
   {
     icon: Scan,
     title: 'Desktop & Social Screenshots',
-    description: 'Auto-detect Snipping Tool captures or saves from TikTok, Facebook, Instagram, and browsers.',
+    description:
+      'Auto-detect Snipping Tool captures or saves from TikTok, Facebook, Instagram, and browsers.',
     pill: 'Auto OCR',
   },
   {
     icon: ClipboardPaste,
     title: 'Ctrl+V AI Logging',
-    description: 'Paste any screenshot directly into the WhatWasIT? AI Assistant to auto-extract prices, durations, and spaces.',
+    description:
+      'Paste any screenshot directly into the WhatWasIT? AI Assistant to auto-extract prices, durations, and spaces.',
     pill: 'Local AI',
   },
   {
     icon: FolderSync,
     title: 'Local Vault Auto-Organizer',
-    description: 'Automatically sorts downloaded PDFs, PNGs, and JPGs into sequential dated category folders.',
+    description:
+      'Automatically sorts downloaded PDFs, PNGs, and JPGs into sequential dated category folders.',
     pill: 'Auto-Sort',
   },
   {
     icon: HardDrive,
     title: 'My Computer Explorer',
-    description: 'Visually browse, preview, and pin your laptop folders strictly locally without opening File Explorer.',
+    description:
+      'Visually browse, preview, and pin your laptop folders strictly locally without opening File Explorer.',
     pill: '100% Local',
   },
   {
     icon: Camera,
     title: 'Camera, Gallery & Receipts',
-    description: 'Snap store products, receipts, or daily logs with dynamic badges (price, duration, metrics).',
+    description:
+      'Snap store products, receipts, or daily logs with dynamic badges (price, duration, metrics).',
     pill: 'Visual',
   },
   {
     icon: Globe,
     title: 'Links, Notes & Books',
-    description: 'Save web links, quick notes, and compile any Vault Space into a clean editable Memory Book.',
+    description:
+      'Save web links, quick notes, and compile any Vault Space into a clean editable Memory Book.',
     pill: 'Portfolio',
   },
 ]
 
 const ocrSteps = [
-  { step: '01', label: 'Snip, Paste or Download', detail: 'Use Print Screen, Ctrl+V in WhatWasIT? AI, Share Sheet, or link your Downloads folder.' },
-  { step: '02', label: 'Smart Local Extraction', detail: 'Reads prices, durations, metrics, and keywords completely offline.' },
-  { step: '03', label: 'Auto-Filed into Spaces', detail: 'Routes memories to the right Vault Space and sorts files into dated folders.' },
-  { step: '04', label: 'Offline-First & Private', detail: 'Saved locally first with optional 4-digit Vault MPIN Lock and optional Cloud Sync.' },
+  {
+    step: '01',
+    label: 'Snip, Paste or Download',
+    detail:
+      'Use Print Screen, Ctrl+V in WhatWasIT? AI, Share Sheet, or link your Downloads folder.',
+  },
+  {
+    step: '02',
+    label: 'Smart Local Extraction',
+    detail: 'Reads prices, durations, metrics, and keywords completely offline.',
+  },
+  {
+    step: '03',
+    label: 'Auto-Filed into Spaces',
+    detail: 'Routes memories to the right Vault Space and sorts files into dated folders.',
+  },
+  {
+    step: '04',
+    label: 'Offline-First & Private',
+    detail: 'Saved locally first with optional 4-digit Vault MPIN Lock and optional Cloud Sync.',
+  },
 ]
 </script>
 
@@ -81,11 +103,15 @@ const ocrSteps = [
     <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <!-- Section Header -->
       <div data-reveal class="max-w-2xl">
-        <p class="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] text-brand-indigo uppercase">
+        <p
+          class="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] text-brand-indigo uppercase"
+        >
           <Scan class="h-3.5 w-3.5" />
           Universal Capture
         </p>
-        <h2 class="font-display mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+        <h2
+          class="font-display mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl"
+        >
           Capture anything now. Organize never.
         </h2>
         <p class="mt-3 text-base leading-relaxed text-slate-600">
@@ -102,62 +128,63 @@ const ocrSteps = [
             data-reveal-left
             class="overflow-hidden rounded-3xl border border-indigo-200/70 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-[0_24px_60px_-24px_rgba(37,99,235,0.45)]"
           >
-          <div class="flex items-center justify-between gap-2">
-            <span
-              class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-indigo-200 ring-1 ring-white/15"
-            >
-              <Smartphone class="h-3.5 w-3.5" />
-              Smart Screenshot OCR
-            </span>
-            <span class="text-[11px] font-medium text-indigo-200/75">iOS & Android</span>
-          </div>
-
-          <!-- Visual Screenshot Preview with OCR highlight -->
-          <div class="relative mt-5 overflow-hidden rounded-2xl border border-white/15 bg-slate-900">
-            <img
-              :src="tutorialPreview"
-              alt="OCR extracted tutorial screenshot"
-              class="aspect-[16/10] w-full object-cover opacity-90"
-            />
-            <div
-              class="absolute inset-x-3 bottom-3 rounded-xl border border-white/15 bg-slate-950/85 p-3 backdrop-blur-md"
-            >
-              <div class="flex items-center justify-between text-[10px] font-bold text-indigo-300 uppercase">
-                <span>OCR Extracted</span>
-                <span class="inline-flex items-center gap-1 text-emerald-400">
-                  <CheckCircle2 class="h-3 w-3" />
-                  Indexed
-                </span>
-              </div>
-              <p class="mt-1 truncate font-mono text-xs text-white/90">
-                "React Native · Reanimated · App.tsx"
-              </p>
-            </div>
-          </div>
-
-          <!-- Compact 4-Step Flow -->
-          <div class="mt-5 grid grid-cols-2 gap-2.5">
-            <div
-              v-for="step in ocrSteps"
-              :key="step.step"
-              data-reveal
-              class="rounded-xl border border-white/10 bg-white/5 p-3"
-            >
-              <span class="font-display text-[11px] font-extrabold text-indigo-300">
-                {{ step.step }}
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-indigo-200 ring-1 ring-white/15"
+              >
+                <Smartphone class="h-3.5 w-3.5" />
+                Smart Screenshot OCR
               </span>
-              <p class="mt-0.5 text-xs font-bold text-white">{{ step.label }}</p>
-              <p class="mt-0.5 text-[11px] leading-snug text-indigo-100/70">{{ step.detail }}</p>
+              <span class="text-[11px] font-medium text-indigo-200/75">iOS & Android</span>
             </div>
-          </div>
+
+            <!-- Visual Screenshot Preview with OCR highlight -->
+            <div
+              class="relative mt-5 overflow-hidden rounded-2xl border border-white/15 bg-slate-900"
+            >
+              <img
+                :src="tutorialPreview"
+                alt="OCR extracted tutorial screenshot"
+                class="aspect-[16/10] w-full object-cover opacity-90"
+              />
+              <div
+                class="absolute inset-x-3 bottom-3 rounded-xl border border-white/15 bg-slate-950/85 p-3 backdrop-blur-md"
+              >
+                <div
+                  class="flex items-center justify-between text-[10px] font-bold text-indigo-300 uppercase"
+                >
+                  <span>OCR Extracted</span>
+                  <span class="inline-flex items-center gap-1 text-emerald-400">
+                    <CheckCircle2 class="h-3 w-3" />
+                    Indexed
+                  </span>
+                </div>
+                <p class="mt-1 truncate font-mono text-xs text-white/90">
+                  "React Native · Reanimated · App.tsx"
+                </p>
+              </div>
+            </div>
+
+            <!-- Compact 4-Step Flow -->
+            <div class="mt-5 grid grid-cols-2 gap-2.5">
+              <div
+                v-for="step in ocrSteps"
+                :key="step.step"
+                data-reveal
+                class="rounded-xl border border-white/10 bg-white/5 p-3"
+              >
+                <span class="font-display text-[11px] font-extrabold text-indigo-300">
+                  {{ step.step }}
+                </span>
+                <p class="mt-0.5 text-xs font-bold text-white">{{ step.label }}</p>
+                <p class="mt-0.5 text-[11px] leading-snug text-indigo-100/70">{{ step.detail }}</p>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- Right: 6 Capture Input Cards (Parallax Slow) -->
-        <div
-          data-parallax="slow"
-          class="grid gap-4 sm:grid-cols-2 lg:col-span-7"
-        >
+        <div data-parallax="slow" class="grid gap-4 sm:grid-cols-2 lg:col-span-7">
           <article
             v-for="item in captureTypes"
             :key="item.title"
