@@ -1,0 +1,6 @@
+# Require approval from the main repository owner before merging any PR
+* @rodrigomarcelo643
+/.github/ @rodrigomarcelo643
+/mobile/ @rodrigomarcelo643
+/electron/ @rodrigomarcelo643
+/backend/ @rodrigomarcelo643
