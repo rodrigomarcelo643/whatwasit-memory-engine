@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "WhatWasIT?",
+    "slug": "whatwasit-app",
+    "scheme": "whatwasit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/main_logo.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/images/main_logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.whatwasit.vault"
+    },
+    "android": {
+      "package": "app.whatwasit.vault",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/main_logo.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/images/main_logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store"
+    ]
+  }
+}
